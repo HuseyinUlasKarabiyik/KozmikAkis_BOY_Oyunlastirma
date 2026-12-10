@@ -122,16 +122,4 @@ router.get('/me', requireAuth, (req: AuthRequest, res) => {
   res.json({ user: row });
 });
 
-router.get('/test-accounts', (_req, res) => {
-  res.json({
-    note: 'Gerçek öğrenci verisi yerine yalnızca anonim test hesapları kullanılır.',
-    accounts: [
-      { username: 'muhafiz_ayaz', password: 'demo123', role: 'dokkaebi', label: 'Muhafız Ayaz (Öğretmen)' },
-      { username: 'yolcu_deniz', password: 'demo123', role: 'incarnation', label: 'Deniz Aksoy (Test Öğrenci 1)' },
-      { username: 'yolcu_kerem', password: 'demo123', role: 'incarnation', label: 'Kerem Yılmaz (Test Öğrenci 2)' },
-      { username: 'yolcu_elif', password: 'demo123', role: 'incarnation', label: 'Elif Kaya (Test Öğrenci 3)' },
-    ],
-  });
-});
-
 export default router;

@@ -283,4 +283,16 @@ export function initSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_attempts_user_outcome ON attempts(user_id, outcome_id);
     CREATE INDEX IF NOT EXISTS idx_attempts_user_question ON attempts(user_id, question_id);
   `);
+
+  // Varsayılan 7 Hikaye (Bonuslu Rozet) her temiz veritabanında hazır olsun (test kullanıcısı oluşturmaz)
+  db.exec(`
+    INSERT OR IGNORE INTO stories (code, name, grade, description, condition_description, bonus_type, bonus_value, icon, pedagogical_need) VALUES
+      ('FIRST_SPARK', 'İlk Kıvılcım', 'Tarihi', 'Kozmik Akışta ilk onaylı soruyu doğru yanıtlayarak yolculuğuna başladın.', 'En az 1 farklı onaylı soruyu doğru yanıtla.', 'coin_boost', 0.1, 'sparkles', 'Başlangıç motivasyonu ve ilk başarı deneyimi'),
+      ('RESILIENT_INCARNATION', 'Yılmaz Yıldız Yolcusu', 'Efsanevi', 'Hata yaptıktan sonra pes etmeyip aynı kazanımda farklı bir soruyu doğru çözdün.', 'Yanlış yanıt verdiğin bir kazanımda, farklı bir onaylı soruyu doğru çöz.', 'retry_shield', 10, 'shield', 'Hata sonrası toparlanma ve yeniden deneme direnci'),
+      ('SCENARIO_ARCHITECT', 'Senaryo Çözümleyici', 'Efsanevi', 'Yalnızca ezber değil; sınıf içi uygulama senaryolarını başarıyla yorumladın.', 'En az 3 farklı senaryo yorumlama sorusunu doğru yanıtla.', 'hint_discount', 0.5, 'compass', 'Üst düzey bilişsel transfer ve uygulama becerisi'),
+      ('OUTCOME_SOVEREIGN', 'Kazanım Hâkimi', 'Efsanevi', 'Tek bir doğruyla yetinmedin; farklı sorularla bir kazanımda tam ustalığa ulaştın.', 'En az 1 kazanımda Ustalık (Mastered) seviyesine ulaş.', 'xp_boost', 0.2, 'crown', 'Derin öğrenme ve ustalık standardı'),
+      ('NEBULA_BOND', 'Küme Bağı', 'Tarihi', 'Yalnız yürümek yerine bir Ekip ile güçlerini birleştirdin.', 'Bir ekip kur veya mevcut bir ekibe katıl.', 'team_boost', 0.25, 'users', 'İşbirlikçi öğrenme ve topluluk aidiyeti'),
+      ('STAR_STREAM_DUELIST', 'Kozmik Düellocu', 'Tarihi', 'İsteğe bağlı bir bilgi kapışmasını tamamlayarak bilgini sınadın.', 'En az 1 bireysel (1v1) kapışma tamamla.', 'coin_boost', 0.15, 'swords', 'Sağlıklı ve isteğe bağlı meydan okuma'),
+      ('OMNISCIENT_SCHOLAR', 'Kozmik Bilge', 'Mitolojik', 'Birden fazla kazanımda tam ustalık göstererek efsaneleştin.', 'En az 3 farklı kazanımda Ustalık (Mastered) seviyesine ulaş.', 'xp_boost', 0.3, 'book-open', 'Uzun vadeli sürdürülebilir ustalık');
+  `);
 }

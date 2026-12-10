@@ -14,7 +14,6 @@ if ! (echo >/dev/tcp/127.0.0.1/4000) 2>/dev/null; then
   echo "[Kozmik Akış] Arka plan sunucusu başlatılıyor (http://localhost:4000)..."
   (
     cd "$ROOT_DIR/backend"
-    pnpm seed >/dev/null 2>&1 || true
     exec node dist/index.js
   ) >/tmp/kozmik_akis_backend.log 2>&1 &
   BACKEND_PID=$!
