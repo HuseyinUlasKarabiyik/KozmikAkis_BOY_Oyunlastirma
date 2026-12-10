@@ -1,10 +1,13 @@
 # Grup Katkı Çizelgesi
 
-| Grup Üyesi | Sorumluluk Alanı | Yapılan İşler | Kanıt (Dosya / Sürüm / Commit) |
-| :--- | :--- | :--- | :--- |
-| Üye 1 (Ad Soyad) | Mimari, Backend & Adaptif Motor | Veritabanı şeması, API rotaları, adaptif soru seçimi, E2E testler | `backend/src/db/`, `backend/src/services/adaptiveEngine.ts`, `backend/src/tests/e2e.test.ts` |
-| Üye 2 (Ad Soyad) | ORV Arayüz, Masaüstü & Android | React/Tailwind arayüzü, Dokkaebi ve Cisimleşen panelleri, Tauri & Capacitor kurulumu | `frontend/src/`, `frontend/src-tauri/`, `frontend/android/` |
-| Üye 3 (Ad Soyad) | Pedagojik Tasarım & Soru Doğruluğu | 3 BOY konusu, 6 kazanım, 18 onaylı soru ve açıklamaların kavramsal kontrolü, Hexad gerekçeleri | `backend/src/db/seed.ts`, `docs/PROJE_RAPORU_TASLAK.md` |
-| Üye 4 (Ad Soyad) | Kullanıcı Denemesi & Dokümantasyon | Grup dışından en az 3 kişiyle kullanılabilirlik testi, önce–sonra kayıtları, kullanım kılavuzu | `kullanımKlavuzu.txt`, `docs/KULLANICI_DENEMESI_PROTOKOLU.md` |
+**Ders:** Bilgisayar Eğitiminde Öğretim Yöntemleri (BOY)  
+**Proje:** Kozmik Akış — Yapay Zekâ Destekli Oyunlaştırılmış Alıştırma Sistemi  
+**Grup Büyüklüğü:** 2 Kişi  
 
-*(Not: Grup büyüklüğüne göre satırları kendi ekip üyeleriniz ve gerçek git commit kayıtlarınızla güncelleyin.)*
+| Grup Üyesi | Öğrenci No | Katkı Oranı | Sorumluluk Alanları | Yapılan İşler | Kanıt (Dosya / Modül) |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **Hüseyin Ulaş Karabıyık** | `100224036` | **%51** | Sistem Mimarisi, Backend, Adaptif & NLP Motoru, Çoklu Platform & Güvenlik | • Node.js + Express + SQLite veritabanı şeması ve REST/WebSocket API geliştirme<br>• Adaptif soru seçme ve kazanım ustalık (mastery) motorunun kodlanması<br>• Türkçe kök bulma + TF-IDF + Kosinüs Benzerliği tabanlı NLP Takımyıldızı ve açık uçlu/boşluk doldurma değerlendirme motoru<br>• Öğretmen başına AES-256-GCM şifreli kişisel YZ API anahtarı izolasyonu ve e-posta onaylı öğretmen kayıt sistemi<br>• Tauri v2 (Linux/Windows), Capacitor (Android), GitHub Actions CI ve 16 aşamalı E2E otomatik test paketi | `backend/src/db/database.ts`<br>`backend/src/services/adaptiveEngine.ts`<br>`backend/src/services/constellationNlp.ts`<br>`backend/src/services/textEvaluator.ts`<br>`backend/src/services/mailer.ts`<br>`backend/src/routes/*.ts`<br>`backend/src/tests/e2e.test.ts`<br>`.github/workflows/build-all.yml`<br>`frontend/src-tauri/`, `frontend/android/` |
+| **İraz Hazal İlik** | `100224008` | **%49** | Pedagojik Tasarım, Oyunlaştırma, Arayüz/UX, İçerik Doğruluğu & Dokümantasyon | • BOY dersi 3 ana konu, 6 kazanım, ders kaynakları ve 5 farklı formattaki (çoktan seçmeli, doğru/yanlış, boşluk doldurma, açık uçlu, belge teslimli) soruların kavramsal doğruluğu ve açıklayıcı geri bildirimlerinin hazırlanması<br>• Marczewski Hexad oyuncu eğilimleri, 7 bonuslu Hikaye, 6 Takımyıldızı, Senaryo Arası Sponsor Seçimi ve Yıldız Mührü oyunlaştırma kurgusunun pedagojik gerekçelendirilmesi ve risk önlemleri<br>• Holografik sistem penceresi arayüz tasarımı, Akış Muhafızı & Yıldız Yolcusu panel akışları ve Classroom dosya paylaşım/belge teslimi deneyimi<br>• Kullanılabilirlik denemesi protokolü, kullanım kılavuzu ve proje raporunun hazırlanması | `backend/src/db/seed.ts`<br>`backend/src/services/gamificationService.ts`<br>`frontend/src/index.css`<br>`frontend/src/components/DokkaebiDashboard.tsx`<br>`frontend/src/components/IncarnationDashboard.tsx`<br>`frontend/src/components/ClassroomMaterials.tsx`<br>`docs/PROJE_RAPORU_TASLAK.md`<br>`docs/KULLANICI_DENEMESI_PROTOKOLU.md`<br>`kullanımKlavuzu.txt` |
+
+**Toplam Katkı:** %51 + %49 = **%100**  
+*(Not: Her iki üye de sistemin temel pedagojik ve teknik işleyişini bütünüyle bilmektedir ve sunumda tüm tasarım kararlarını açıklayabilir.)*

@@ -1,6 +1,7 @@
 # Proje Raporu Taslağı (En Fazla 5 Sayfa)
 **Ders:** Bilgisayar Eğitiminde Öğretim Yöntemleri (BOY)  
-**Proje Adı:** Yıldız Akışı (Star Stream) — Yapay Zekâ Destekli Oyunlaştırılmış Alıştırma Sistemi
+**Proje Adı:** Kozmik Akış — Yapay Zekâ Destekli Oyunlaştırılmış Alıştırma Sistemi  
+**Grup Üyeleri:** Hüseyin Ulaş Karabıyık (`100224036` — %51) · İraz Hazal İlik (`100224008` — %49)
 
 ---
 
