@@ -275,6 +275,17 @@ export function initSchema(db: DatabaseSync): void {
       reviewed_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS teacher_ai_settings (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      ai_provider TEXT NOT NULL DEFAULT 'gemini' CHECK (ai_provider IN ('gemini', 'openai', 'demo')),
+      gemini_key_enc TEXT NOT NULL DEFAULT '',
+      gemini_model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
+      openai_key_enc TEXT NOT NULL DEFAULT '',
+      openai_base_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
+      openai_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_questions_channel_status ON questions(channel_id, status);
     CREATE INDEX IF NOT EXISTS idx_materials_channel ON channel_materials(channel_id);
     CREATE INDEX IF NOT EXISTS idx_sponsor_contracts_user ON sponsor_contracts(user_id, channel_id);

@@ -13,6 +13,15 @@ export interface GeneratedQuestionDraft {
   difficulty: 'easy' | 'medium' | 'hard';
 }
 
+export interface TeacherAiConfig {
+  ai_provider?: 'gemini' | 'openai' | 'demo';
+  gemini_api_key?: string;
+  gemini_model?: string;
+  openai_api_key?: string;
+  openai_base_url?: string;
+  openai_model?: string;
+}
+
 export interface GenerateQuestionsInput {
   topicTitle: string;
   outcomeCode: string;
@@ -22,6 +31,7 @@ export interface GenerateQuestionsInput {
   answerFormat?: 'mixed' | 'mcq' | 'true_false' | 'fill_blank' | 'open_ended';
   questionType: 'mixed' | 'definition' | 'classification' | 'scenario';
   difficulty: 'easy' | 'medium' | 'hard';
+  aiConfig?: TeacherAiConfig;
 }
 
 export interface GenerateQuestionsResult {
@@ -102,10 +112,8 @@ function extractJson(raw: string): unknown {
   return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
 }
 
-async function callGemini(prompt: string): Promise<GeneratedQuestionDraft[]> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+async function callGemini(prompt: string, apiKey: string, model: string): Promise<GeneratedQuestionDraft[]> {
   if (!apiKey) throw new Error('GEMINI_API_KEY tanımlı değil.');
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const res = await fetch(url, {
@@ -135,11 +143,14 @@ async function callGemini(prompt: string): Promise<GeneratedQuestionDraft[]> {
   return parsed.questions;
 }
 
-async function callOpenAI(prompt: string): Promise<GeneratedQuestionDraft[]> {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+async function callOpenAI(
+  prompt: string,
+  apiKey: string,
+  baseUrlRaw: string,
+  model: string
+): Promise<GeneratedQuestionDraft[]> {
   if (!apiKey) throw new Error('OPENAI_API_KEY tanımlı değil.');
-  const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || 'https://api.openai.com/v1').replace(/\/$/, '');
-  const model = process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini';
+  const baseUrl = (baseUrlRaw || 'https://api.openai.com/v1').replace(/\/$/, '');
 
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -254,25 +265,32 @@ function generateLocalDemoQuestions(input: GenerateQuestionsInput): GeneratedQue
 }
 
 export async function generateQuestions(input: GenerateQuestionsInput): Promise<GenerateQuestionsResult> {
-  const preferred = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
+  const cfg = input.aiConfig;
+  const preferred = (cfg?.ai_provider || process.env.AI_PROVIDER || 'gemini').toLowerCase();
+  const geminiKey = (cfg?.gemini_api_key ?? '').trim();
+  const geminiModel = cfg?.gemini_model?.trim() || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const openaiKey = (cfg?.openai_api_key ?? '').trim();
+  const openaiBase = cfg?.openai_base_url?.trim() || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+  const openaiModel = cfg?.openai_model?.trim() || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+
   const prompt = buildPrompt(input);
 
-  if (preferred === 'gemini' && process.env.GEMINI_API_KEY?.trim()) {
-    const questions = await callGemini(prompt);
+  if (preferred === 'gemini' && geminiKey) {
+    const questions = await callGemini(prompt, geminiKey, geminiModel);
     return {
-      provider: `gemini:${process.env.GEMINI_MODEL || 'gemini-2.5-flash'}`,
+      provider: `gemini:${geminiModel}`,
       mode: 'live-ai',
-      notice: 'Sorular canlı Google Gemini API üzerinden üretildi. Öğrencilere açılmadan önce Dokkaebi onayı gerekir.',
+      notice: 'Sorular kendi Google Gemini API anahtarınız üzerinden üretildi. Öğrencilere açılmadan önce onayınız gerekir.',
       questions,
     };
   }
 
-  if (preferred === 'openai' && process.env.OPENAI_API_KEY?.trim()) {
-    const questions = await callOpenAI(prompt);
+  if (preferred === 'openai' && openaiKey) {
+    const questions = await callOpenAI(prompt, openaiKey, openaiBase, openaiModel);
     return {
-      provider: `openai:${process.env.OPENAI_MODEL || 'gpt-4o-mini'}`,
+      provider: `openai:${openaiModel}`,
       mode: 'live-ai',
-      notice: 'Sorular canlı OpenAI uyumlu API üzerinden üretildi. Öğrencilere açılmadan önce Dokkaebi onayı gerekir.',
+      notice: 'Sorular kendi OpenAI uyumlu API anahtarınız üzerinden üretildi. Öğrencilere açılmadan önce onayınız gerekir.',
       questions,
     };
   }
@@ -282,7 +300,7 @@ export async function generateQuestions(input: GenerateQuestionsInput): Promise<
     provider: 'local-demo-generator',
     mode: 'local-demo',
     notice:
-      'API anahtarı (.env) tanımlı olmadığı için yerel kaynak-tabanlı demo soru üretici kullanıldı. Canlı YZ üretimi için backend/.env dosyasına GEMINI_API_KEY veya OPENAI_API_KEY ekleyin.',
+      'Hesabınız için henüz kişisel YZ API anahtarı girilmediği için yerel kaynak-tabanlı demo soru üretici kullanıldı. Yukarıdaki "API Anahtarı Gir / Değiştir" bölümünden kendi Gemini veya OpenAI anahtarınızı ekleyebilirsiniz.',
     questions,
   };
 }

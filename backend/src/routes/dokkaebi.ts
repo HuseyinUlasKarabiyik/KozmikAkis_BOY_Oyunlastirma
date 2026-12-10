@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import multer from 'multer';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from '../db/database';
@@ -285,6 +286,7 @@ router.post('/channels/:channelId/generate-questions', async (req: AuthRequest, 
   }
 
   try {
+    const teacherAi = getTeacherAiConfig(db, req.user!.id);
     const generated = await generateQuestions({
       topicTitle: topic.title,
       outcomeCode: outcome.code,
@@ -294,6 +296,7 @@ router.post('/channels/:channelId/generate-questions', async (req: AuthRequest, 
       answerFormat: parsed.data.answer_format,
       questionType: parsed.data.question_type,
       difficulty: parsed.data.difficulty,
+      aiConfig: teacherAi,
     });
 
     const insertStmt = db.prepare(
@@ -892,8 +895,35 @@ router.post('/submissions/:submissionId/review', (req: AuthRequest, res) => {
   });
 });
 
-// --- GÜVENLİ YZ API AYARLARI (YALNIZCA ÖĞRETMEN / AKIŞ MUHAFIZI) ---
-// Not: API anahtarları yalnızca backend/.env içinde tutulur; öğrencilere asla açılmaz.
+// --- KİŞİYE ÖZEL ŞİFRELİ YZ API AYARLARI (HER ÖĞRETMENİN KENDİ API ANAHTARI) ---
+function getEncKey(): Buffer {
+  const secret = process.env.JWT_SECRET || 'dev-star-stream-secret-change-in-env';
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+function encryptSecret(plain: string): string {
+  const trimmed = plain.trim();
+  if (!trimmed) return '';
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncKey(), iv);
+  const enc = Buffer.concat([cipher.update(trimmed, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+}
+
+function decryptSecret(stored: string): string {
+  if (!stored || !stored.includes(':')) return '';
+  try {
+    const [ivHex, tagHex, dataHex] = stored.split(':');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncKey(), Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const dec = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
+    return dec.toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
 function maskKey(k?: string): string {
   const s = (k || '').trim();
   if (!s) return '';
@@ -901,42 +931,52 @@ function maskKey(k?: string): string {
   return `${s.slice(0, 4)}...${s.slice(-4)}`;
 }
 
-function upsertEnvFile(updates: Record<string, string>): void {
-  const envPath = path.resolve(process.cwd(), '.env');
-  let lines: string[] = [];
-  if (fs.existsSync(envPath)) {
-    lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  }
-  for (const [key, val] of Object.entries(updates)) {
-    const idx = lines.findIndex((l) => l.startsWith(`${key}=`));
-    const line = `${key}=${val}`;
-    if (idx >= 0) lines[idx] = line;
-    else lines.push(line);
-  }
-  fs.writeFileSync(envPath, lines.filter((l, i, arr) => i < arr.length - 1 || l !== '').join('\n') + '\n', 'utf8');
+function getTeacherAiConfig(db: ReturnType<typeof getDb>, userId: number) {
+  const row = db
+    .prepare('SELECT * FROM teacher_ai_settings WHERE user_id = ?')
+    .get(userId) as
+    | {
+        ai_provider: 'gemini' | 'openai' | 'demo';
+        gemini_key_enc: string;
+        gemini_model: string;
+        openai_key_enc: string;
+        openai_base_url: string;
+        openai_model: string;
+      }
+    | undefined;
+
+  return {
+    ai_provider: row?.ai_provider || 'gemini',
+    gemini_api_key: row ? decryptSecret(row.gemini_key_enc) : '',
+    gemini_model: row?.gemini_model || 'gemini-2.5-flash',
+    openai_api_key: row ? decryptSecret(row.openai_key_enc) : '',
+    openai_base_url: row?.openai_base_url || 'https://api.openai.com/v1',
+    openai_model: row?.openai_model || 'gpt-4o-mini',
+  };
 }
 
-router.get('/ai-settings', (_req: AuthRequest, res) => {
-  const provider = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY?.trim());
+router.get('/ai-settings', (req: AuthRequest, res) => {
+  const db = getDb();
+  const cfg = getTeacherAiConfig(db, req.user!.id);
+  const hasGemini = Boolean(cfg.gemini_api_key);
+  const hasOpenAI = Boolean(cfg.openai_api_key);
   const activeMode =
-    provider === 'gemini' && hasGemini
+    cfg.ai_provider === 'gemini' && hasGemini
       ? 'live-gemini'
-      : provider === 'openai' && hasOpenAI
+      : cfg.ai_provider === 'openai' && hasOpenAI
       ? 'live-openai'
       : 'local-demo';
 
   res.json({
-    ai_provider: provider,
+    ai_provider: cfg.ai_provider,
     active_mode: activeMode,
     has_gemini_key: hasGemini,
-    gemini_key_masked: maskKey(process.env.GEMINI_API_KEY),
-    gemini_model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    gemini_key_masked: maskKey(cfg.gemini_api_key),
+    gemini_model: cfg.gemini_model,
     has_openai_key: hasOpenAI,
-    openai_key_masked: maskKey(process.env.OPENAI_API_KEY),
-    openai_base_url: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-    openai_model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    openai_key_masked: maskKey(cfg.openai_api_key),
+    openai_base_url: cfg.openai_base_url,
+    openai_model: cfg.openai_model,
   });
 });
 
@@ -958,56 +998,66 @@ router.post('/ai-settings', (req: AuthRequest, res) => {
     return;
   }
 
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT * FROM teacher_ai_settings WHERE user_id = ?')
+    .get(req.user!.id) as
+    | {
+        gemini_key_enc: string;
+        gemini_model: string;
+        openai_key_enc: string;
+        openai_base_url: string;
+        openai_model: string;
+      }
+    | undefined;
+
   const d = parsed.data;
-  const envUpdates: Record<string, string> = {
-    AI_PROVIDER: d.ai_provider,
-  };
-  process.env.AI_PROVIDER = d.ai_provider;
+  const nextGeminiEnc = d.clear_gemini_key
+    ? ''
+    : d.gemini_api_key?.trim()
+    ? encryptSecret(d.gemini_api_key)
+    : existing?.gemini_key_enc || '';
+  const nextOpenAIEnc = d.clear_openai_key
+    ? ''
+    : d.openai_api_key?.trim()
+    ? encryptSecret(d.openai_api_key)
+    : existing?.openai_key_enc || '';
 
-  if (d.clear_gemini_key) {
-    process.env.GEMINI_API_KEY = '';
-    envUpdates.GEMINI_API_KEY = '';
-  } else if (d.gemini_api_key && d.gemini_api_key.trim()) {
-    process.env.GEMINI_API_KEY = d.gemini_api_key.trim();
-    envUpdates.GEMINI_API_KEY = d.gemini_api_key.trim();
-  }
-  if (d.gemini_model && d.gemini_model.trim()) {
-    process.env.GEMINI_MODEL = d.gemini_model.trim();
-    envUpdates.GEMINI_MODEL = d.gemini_model.trim();
-  }
+  const nextGeminiModel = d.gemini_model?.trim() || existing?.gemini_model || 'gemini-2.5-flash';
+  const nextOpenAIBase = d.openai_base_url?.trim() || existing?.openai_base_url || 'https://api.openai.com/v1';
+  const nextOpenAIModel = d.openai_model?.trim() || existing?.openai_model || 'gpt-4o-mini';
 
-  if (d.clear_openai_key) {
-    process.env.OPENAI_API_KEY = '';
-    envUpdates.OPENAI_API_KEY = '';
-  } else if (d.openai_api_key && d.openai_api_key.trim()) {
-    process.env.OPENAI_API_KEY = d.openai_api_key.trim();
-    envUpdates.OPENAI_API_KEY = d.openai_api_key.trim();
-  }
-  if (d.openai_base_url && d.openai_base_url.trim()) {
-    process.env.OPENAI_BASE_URL = d.openai_base_url.trim();
-    envUpdates.OPENAI_BASE_URL = d.openai_base_url.trim();
-  }
-  if (d.openai_model && d.openai_model.trim()) {
-    process.env.OPENAI_MODEL = d.openai_model.trim();
-    envUpdates.OPENAI_MODEL = d.openai_model.trim();
-  }
+  db.prepare(
+    `INSERT INTO teacher_ai_settings (
+      user_id, ai_provider, gemini_key_enc, gemini_model,
+      openai_key_enc, openai_base_url, openai_model, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(user_id) DO UPDATE SET
+      ai_provider = excluded.ai_provider,
+      gemini_key_enc = excluded.gemini_key_enc,
+      gemini_model = excluded.gemini_model,
+      openai_key_enc = excluded.openai_key_enc,
+      openai_base_url = excluded.openai_base_url,
+      openai_model = excluded.openai_model,
+      updated_at = datetime('now')`
+  ).run(
+    req.user!.id,
+    d.ai_provider,
+    nextGeminiEnc,
+    nextGeminiModel,
+    nextOpenAIEnc,
+    nextOpenAIBase,
+    nextOpenAIModel
+  );
 
-  // Yalnızca test dışı çalışmada backend/.env dosyasına kalıcı yaz
-  if (!process.env.DB_PATH?.includes('star_stream_test_')) {
-    try {
-      upsertEnvFile(envUpdates);
-    } catch {
-      /* read-only ortamda bellekte çalışmaya devam et */
-    }
-  }
-
+  const updated = getTeacherAiConfig(db, req.user!.id);
   res.json({
-    message: 'YZ API ayarları kaydedildi ve anında etkinleştirildi (yeniden başlatma gerekmez).',
-    ai_provider: process.env.AI_PROVIDER,
-    has_gemini_key: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    gemini_key_masked: maskKey(process.env.GEMINI_API_KEY),
-    has_openai_key: Boolean(process.env.OPENAI_API_KEY?.trim()),
-    openai_key_masked: maskKey(process.env.OPENAI_API_KEY),
+    message: 'Kişisel YZ API ayarlarınız hesabınıza özel olarak şifrelenip kaydedildi.',
+    ai_provider: updated.ai_provider,
+    has_gemini_key: Boolean(updated.gemini_api_key),
+    gemini_key_masked: maskKey(updated.gemini_api_key),
+    has_openai_key: Boolean(updated.openai_api_key),
+    openai_key_masked: maskKey(updated.openai_api_key),
   });
 });
 

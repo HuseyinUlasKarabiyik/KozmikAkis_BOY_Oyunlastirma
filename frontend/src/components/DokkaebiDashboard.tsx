@@ -1037,8 +1037,8 @@ export function DokkaebiDashboard({ user, notify }: Props) {
             {showAiConfig && (
               <form onSubmit={handleSaveAiSettings} className="pt-3 border-t border-amber-400/20 space-y-3">
                 <p className="text-[11px] text-amber-100/80">
-                  Güvenlik: Girdiğiniz API anahtarı yalnızca sunucudaki gizli <code>backend/.env</code> dosyasına kaydedilir;
-                  öğrencilere veya tarayıcıya asla gönderilmez.
+                  Güvenlik: Girdiğiniz API anahtarı yalnızca <strong>sizin öğretmen hesabınıza özel</strong> olarak
+                  sunucuda AES-256-GCM ile şifrelenerek saklanır; diğer öğretmenlere veya öğrencilere asla açılmaz.
                 </p>
                 <div>
                   <label className="block text-xs text-amber-200 mb-1">YZ Sağlayıcısı</label>
