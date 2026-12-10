@@ -150,9 +150,11 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
 
         {/* Sağ Giriş / Kayıt Penceresi */}
         <div className="md:col-span-3 orv-window rounded-2xl p-6 flex flex-col justify-center">
-          <div className="flex gap-2 mb-5 p-1 rounded-xl bg-slate-950/70 border border-sky-500/20">
+          <div className="flex gap-2 mb-5 p-1 rounded-xl bg-slate-950/70 border border-sky-500/20" role="tablist" aria-label="Oturum İşlemleri">
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
               onClick={() => setMode('login')}
               className={`flex-1 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                 mode === 'login'
@@ -164,6 +166,8 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
               onClick={() => setMode('register')}
               className={`flex-1 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                 mode === 'register'
@@ -176,16 +180,18 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
           </div>
 
           {pendingNotice && (
-            <div className="mb-4 p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
+            <div role="status" aria-live="polite" className="mb-4 p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
               <strong>[ Yönetici E-posta Onayı Bekleniyor ]</strong> {pendingNotice}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
-              <label className="block text-xs text-sky-200/80 mb-1">Kullanıcı Adı</label>
+              <label htmlFor="auth-username" className="block text-xs text-sky-200/80 mb-1">Kullanıcı Adı</label>
               <input
+                id="auth-username"
                 required
+                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="kullanici_adi"
@@ -196,9 +202,11 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
             {mode === 'register' && (
               <>
                 <div>
-                  <label className="block text-xs text-sky-200/80 mb-1">Görünen Ad</label>
+                  <label htmlFor="auth-displayname" className="block text-xs text-sky-200/80 mb-1">Görünen Ad</label>
                   <input
+                    id="auth-displayname"
                     required
+                    autoComplete="name"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Ad Soyad"
@@ -206,10 +214,12 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-sky-200/80 mb-1">Rol Seçimi</label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <span id="role-select-label" className="block text-xs text-sky-200/80 mb-1">Rol Seçimi</span>
+                  <div role="radiogroup" aria-labelledby="role-select-label" className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
+                      role="radio"
+                      aria-checked={role === 'incarnation'}
                       onClick={() => setRole('incarnation')}
                       className={`p-2.5 rounded-xl border text-left text-xs transition cursor-pointer ${
                         role === 'incarnation'
@@ -222,6 +232,8 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
                     </button>
                     <button
                       type="button"
+                      role="radio"
+                      aria-checked={role === 'dokkaebi'}
                       onClick={() => setRole('dokkaebi')}
                       className={`p-2.5 rounded-xl border text-left text-xs transition cursor-pointer ${
                         role === 'dokkaebi'
@@ -236,12 +248,14 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
                 </div>
                 {role === 'dokkaebi' && (
                   <div>
-                    <label className="block text-xs text-amber-200 mb-1">
+                    <label htmlFor="auth-email" className="block text-xs text-amber-200 mb-1">
                       Öğretmen E-posta Adresi (Yönetici onayı için gereklidir)
                     </label>
                     <input
+                      id="auth-email"
                       required
                       type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="ogretmen@kurum.edu.tr"
@@ -253,10 +267,12 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
             )}
 
             <div>
-              <label className="block text-xs text-sky-200/80 mb-1">Şifre</label>
+              <label htmlFor="auth-password" className="block text-xs text-sky-200/80 mb-1">Şifre</label>
               <input
+                id="auth-password"
                 required
                 type="password"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••"

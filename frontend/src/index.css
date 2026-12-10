@@ -166,6 +166,68 @@
   animation: borderPulse 4s ease-in-out infinite;
 }
 
+/* Klavye ve Görme Engelli Erişilebilirliği (WCAG 2.1 AA) */
+:focus-visible {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 2px !important;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: #fde047;
+  color: #000000;
+  font-weight: 800;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0 0 0.75rem 0;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Yüksek Kontrast + Büyük Yazı Modu (Az Gören Kullanıcılar İçin) */
+html.high-contrast {
+  font-size: 118%;
+}
+
+html.high-contrast body {
+  background: #000000 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+
+html.high-contrast .orv-window,
+html.high-contrast .orv-window-gold {
+  background: #000000 !important;
+  border: 2px solid #fde047 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+html.high-contrast .orv-window::before,
+html.high-contrast .orv-window::after,
+html.high-contrast .orv-window-gold::before,
+html.high-contrast .orv-window-gold::after {
+  display: none !important;
+}
+
+html.high-contrast .orv-btn-primary,
+html.high-contrast .orv-btn-gold {
+  background: #fde047 !important;
+  color: #000000 !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sys-glow-pulse {
+    animation: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

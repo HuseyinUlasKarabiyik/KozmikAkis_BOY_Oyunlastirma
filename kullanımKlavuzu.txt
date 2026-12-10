@@ -284,7 +284,31 @@ Test paketi şunları doğrular:
   - Hikaye kilidi açma, 1v1 kapışma ve Dokkaebi raporunun çalışması
 
 
-9. DERS KAPSAMINDA YENİDEN KULLANIM VE SÜRDÜRME KOŞULLARI
+9. ERİŞİLEBİLİRLİK (GÖRME ENGELLİ / EKRAN OKUYUCU & KÖRCÜL KULLANIM)
+--------------------------------------------------------------------------------
+Uygulama NVDA, JAWS, TalkBack (Android) ve VoiceOver ekran okuyucularıyla tam
+uyumlu olacak şekilde WCAG 2.1 AA ilkelerine göre yapılandırılmıştır:
+
+  - Ana İçeriğe Atla: Sayfa açıldığında ilk Tab tuşu ile üst menüyü atlayıp
+    doğrudan aktif içeriğe geçebilirsiniz.
+  - Dahili Türkçe Sesli Okuma (TTS): Üst çubuktaki "Sesli Okuma" butonu veya
+    Alt+S kısayolu ile sorular, şıklar, ipuçları ve açıklamalar sesli okunur.
+    (NVDA/JAWS kullananlar için varsayılan olarak kapalıdır, çakışma yapmaz.)
+  - Yüksek Kontrast & Büyük Yazı Modu: Az gören kullanıcılar için üst çubuktaki
+    "Kontrast" butonu siyah zemin üzerine yüksek kontrastlı büyük yazı açar.
+  - Alıştırma Klavye Kısayolları (Yalnızca klavyeyle soru çözme):
+      1, 2, 3, 4  -> A, B, C, D şıklarını seçer
+      R           -> Aktif soruyu ve şıkları sesli okur
+      H           -> İpucu ister
+      N           -> Yanıt sonrası sıradaki önerilen soruya geçer
+      Alt + S     -> Dahili Sesli Okuma (TTS) açar / kapatır
+      Escape      -> Açık pencereleri (modal) kapatır
+  - Otomatik Odaklama & aria-live: Yeni soru yüklendiğinde odak otomatik soru
+    metnine, yanıt gönderildiğinde ise odak otomatik geri bildirim açıklamasına
+    geçer; ekran okuyucu sonucu ve açıklamayı anında seslendirir.
+
+
+10. DERS KAPSAMINDA YENİDEN KULLANIM VE SÜRDÜRME KOŞULLARI
 --------------------------------------------------------------------------------
 - Tüm veriler standart yerel SQLite veritabanında (backend/data/star_stream.db)
   tutulur; ek veritabanı sunucusu kurulumu gerektirmez.

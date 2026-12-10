@@ -630,7 +630,11 @@ export function DokkaebiDashboard({ user, notify }: Props) {
       </div>
 
       {/* Sekme Çubuğu */}
-      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+      <div
+        role="tablist"
+        aria-label="Akış Muhafızı Paneli Sekmeleri"
+        className="grid grid-cols-2 sm:grid-cols-6 gap-2"
+      >
         {[
           { id: 'review', label: `Soru Onayı (${draftCount})`, icon: CheckCircle2 },
           { id: 'ai', label: 'YZ Soru Üretici', icon: Sparkles },
@@ -645,6 +649,8 @@ export function DokkaebiDashboard({ user, notify }: Props) {
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(item.id as typeof tab)}
               className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer ${
                 active
@@ -652,7 +658,7 @@ export function DokkaebiDashboard({ user, notify }: Props) {
                   : 'orv-window text-slate-300 hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
               <span className="truncate">{item.label}</span>
             </button>
           );
@@ -1683,12 +1689,22 @@ export function DokkaebiDashboard({ user, notify }: Props) {
 
       {/* SORU DÜZENLEME MODALI */}
       {editingQ && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-q-modal-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEditingQ(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <form
             onSubmit={handleSaveEditedQuestion}
             className="orv-window rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto space-y-3.5"
           >
-            <h3 className="text-base font-bold text-amber-300">Soruyu Düzenle ve Onayla</h3>
+            <h3 id="edit-q-modal-title" className="text-base font-bold text-amber-300">
+              Soruyu Düzenle ve Onayla
+            </h3>
             <div>
               <label className="block text-xs text-sky-200 mb-1">Soru Metni</label>
               <textarea

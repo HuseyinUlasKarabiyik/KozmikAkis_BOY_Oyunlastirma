@@ -17,8 +17,10 @@ import {
   Zap,
   Star,
   FolderOpen,
+  Volume2,
 } from 'lucide-react';
 import { apiFetch } from '../api';
+import { speakTurkish } from '../a11y';
 import { ClassroomMaterials } from './ClassroomMaterials';
 import type {
   ActiveBonuses,
@@ -119,6 +121,8 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<SubmitResponse | null>(null);
   const questionStartRef = useRef<number>(Date.now());
+  const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
 
   // Constellations & Sponsor Ceremony (NLP Takımyıldızları + Yıldız Mühürleri)
   const [constellations, setConstellations] = useState<ConstellationItem[]>([]);
@@ -210,6 +214,13 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
         setFeedback(null);
         setRevealedHint(null);
         questionStartRef.current = Date.now();
+        if (res.question) {
+          const optsSpeech = res.question.options
+            .map((o, i) => `${String.fromCharCode(65 + i)} şıkkı: ${o}`)
+            .join('. ');
+          speakTurkish(`Yeni soru. ${res.question.question_text}. ${optsSpeech}`);
+          window.setTimeout(() => questionHeadingRef.current?.focus(), 60);
+        }
       } catch (err) {
         notify('Hata', err instanceof Error ? err.message : 'Soru alınamadı.', 'error');
       }
@@ -279,6 +290,60 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
       loadNextQuestion(selectedChannelId, selectedTopicId);
     }
   }, [selectedChannelId, selectedTopicId, loadChannelExtras, loadNextQuestion]);
+
+  function readCurrentQuestionAloud() {
+    if (!currentQ) return;
+    const optsSpeech = currentQ.options
+      .map((o, i) => `${String.fromCharCode(65 + i)} şıkkı: ${o}`)
+      .join('. ');
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(
+        `Soru. ${currentQ.question_text}. ${optsSpeech}`
+      );
+      u.lang = 'tr-TR';
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  // Görme engelli kullanıcılar için pratik klavye kısayolları (1-4 şık, H ipucu, R oku, N sonraki)
+  useEffect(() => {
+    if (tab !== 'practice' || !currentQ) return;
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+      const key = e.key.toLowerCase();
+      if (!feedback && (key === '1' || key === '2' || key === '3' || key === '4')) {
+        const idx = Number(key) - 1;
+        if (currentQ && idx < currentQ.options.length) {
+          e.preventDefault();
+          setSelectedOption(idx);
+          speakTurkish(`${String.fromCharCode(65 + idx)} şıkkı seçildi: ${currentQ.options[idx]}`);
+        }
+      } else if (key === 'r') {
+        e.preventDefault();
+        readCurrentQuestionAloud();
+      } else if (key === 'h' && !feedback && currentQ?.has_hint && !revealedHint) {
+        e.preventDefault();
+        handleRequestHint();
+      } else if (key === 'n' && feedback && selectedChannelId) {
+        e.preventDefault();
+        loadNextQuestion(selectedChannelId, selectedTopicId);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, currentQ, feedback, revealedHint, selectedChannelId, selectedTopicId]);
+
+  useEffect(() => {
+    if (feedback) {
+      const prefix = feedback.is_correct ? 'Doğru yanıt.' : 'Yanlış yanıt, açıklamayı dinleyin.';
+      speakTurkish(`${prefix} ${feedback.explanation}`);
+      window.setTimeout(() => feedbackRef.current?.focus(), 60);
+    }
+  }, [feedback]);
 
   async function handleJoinChannel(e: React.FormEvent) {
     e.preventDefault();
@@ -632,7 +697,11 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
       )}
 
       {/* Sekme Navigasyonu */}
-      <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+      <div
+        role="tablist"
+        aria-label="Yıldız Yolcusu Paneli Sekmeleri"
+        className="grid grid-cols-4 sm:grid-cols-7 gap-2"
+      >
         {[
           { id: 'practice', label: 'Senaryolar', icon: Compass },
           { id: 'materials', label: 'Dosyalar', icon: FolderOpen },
@@ -648,6 +717,8 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(item.id as typeof tab)}
               className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                 active
@@ -655,7 +726,7 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
                   : 'orv-window text-slate-300 hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon aria-hidden="true" className="w-4 h-4 shrink-0" />
               <span className="truncate">{item.label}</span>
             </button>
           );
@@ -734,25 +805,49 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
                     )}
                   </div>
 
-                  {currentQ.has_hint && !revealedHint && !feedback && (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleRequestHint}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs text-amber-200 cursor-pointer"
+                      onClick={readCurrentQuestionAloud}
+                      aria-label="Soruyu ve şıkları sesli oku (Kısayol: R)"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs text-sky-200 cursor-pointer"
                     >
-                      <Lightbulb className="w-3.5 h-3.5" />
-                      <span>İpucu İste ({hintCost} Jeton)</span>
+                      <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
+                      <span>Sesli Oku (R)</span>
                     </button>
-                  )}
+                    {currentQ.has_hint && !revealedHint && !feedback && (
+                      <button
+                        type="button"
+                        onClick={handleRequestHint}
+                        aria-label={`İpucu iste, maliyet ${hintCost} Jeton (Kısayol: H)`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs text-amber-200 cursor-pointer"
+                      >
+                        <Lightbulb aria-hidden="true" className="w-3.5 h-3.5" />
+                        <span>İpucu İste ({hintCost} Jeton)</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <h2 className="text-base font-semibold text-white leading-relaxed">
+                <h2
+                  id="active-question-heading"
+                  ref={questionHeadingRef}
+                  tabIndex={-1}
+                  className="text-base font-semibold text-white leading-relaxed outline-none"
+                >
                   {currentQ.question_text}
                 </h2>
+                <p className="sr-only">
+                  Klavye kısayolları: 1 ile 4 arası tuşlarla şık seçebilir, R ile soruyu sesli dinleyebilir, H ile ipucu isteyebilir, yanıt sonrası N ile sonraki soruya geçebilirsiniz.
+                </p>
 
                 {revealedHint && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100 flex items-start gap-2">
-                    <Lightbulb className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100 flex items-start gap-2"
+                  >
+                    <Lightbulb aria-hidden="true" className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                     <div>
                       <strong className="text-amber-300">Sistem İpucu:</strong> {revealedHint}
                     </div>
@@ -802,7 +897,11 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
                     />
                   </div>
                 ) : (
-                  <div className={currentQ.answer_format === 'true_false' ? 'grid grid-cols-2 gap-3' : 'space-y-2.5'}>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="active-question-heading"
+                    className={currentQ.answer_format === 'true_false' ? 'grid grid-cols-2 gap-3' : 'space-y-2.5'}
+                  >
                     {currentQ.options.map((opt, idx) => {
                       const isSelected = selectedOption === idx;
                       let cls =
@@ -823,11 +922,13 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
                         <button
                           key={idx}
                           type="button"
+                          role="radio"
+                          aria-checked={isSelected}
                           disabled={Boolean(feedback)}
                           onClick={() => setSelectedOption(idx)}
                           className={`w-full text-left p-3.5 rounded-xl border text-sm transition flex items-start gap-3 cursor-pointer disabled:cursor-default ${cls}`}
                         >
-                          <span className="w-6 h-6 rounded-lg bg-slate-900/90 border border-sky-400/25 flex items-center justify-center text-xs font-bold shrink-0">
+                          <span aria-hidden="true" className="w-6 h-6 rounded-lg bg-slate-900/90 border border-sky-400/25 flex items-center justify-center text-xs font-bold shrink-0">
                             {currentQ.answer_format === 'true_false'
                               ? idx === 0
                                 ? 'D'
@@ -875,7 +976,11 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
                   </div>
                 ) : (
                   <div
-                    className={`p-4 rounded-2xl border space-y-3 ${
+                    ref={feedbackRef}
+                    tabIndex={-1}
+                    role="status"
+                    aria-live="polite"
+                    className={`p-4 rounded-2xl border space-y-3 outline-none ${
                       feedback.is_correct
                         ? 'bg-emerald-950/45 border-emerald-400/50'
                         : 'bg-sky-950/60 border-sky-400/50'

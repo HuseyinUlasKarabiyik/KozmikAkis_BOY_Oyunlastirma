@@ -123,7 +123,7 @@ export function ClassroomMaterials({ channelId, user, topics, notify }: Props) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Materyal filtresi">
             {[
               { id: 'all', label: 'Tümü' },
               { id: 'material', label: 'Materyaller' },
@@ -133,6 +133,7 @@ export function ClassroomMaterials({ channelId, user, topics, notify }: Props) {
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={filterType === f.id}
                 onClick={() => setFilterType(f.id as typeof filterType)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
                   filterType === f.id
@@ -201,9 +202,10 @@ export function ClassroomMaterials({ channelId, user, topics, notify }: Props) {
                       type="button"
                       onClick={() => handleDelete(m.id)}
                       className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-rose-900/60 text-slate-400 hover:text-rose-200 cursor-pointer"
+                      aria-label={`${m.title} paylaşımını sil`}
                       title="Sil"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
@@ -219,9 +221,10 @@ export function ClassroomMaterials({ channelId, user, topics, notify }: Props) {
                     <button
                       type="button"
                       onClick={() => handleDownload(m)}
+                      aria-label={`${m.file_name} dosyasını indir`}
                       className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/85 hover:bg-sky-950/80 border border-sky-400/40 text-xs text-sky-200 font-medium cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5 text-sky-400" />
+                      <Download aria-hidden="true" className="w-3.5 h-3.5 text-sky-400" />
                       <span>{m.file_name}</span>
                       {m.file_size > 0 && (
                         <span className="text-[10px] text-slate-400">({formatSize(m.file_size)})</span>
