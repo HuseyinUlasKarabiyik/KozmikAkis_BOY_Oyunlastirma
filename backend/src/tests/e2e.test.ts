@@ -452,7 +452,44 @@ async function runTests() {
     );
     assert.equal(revRes.status, 200);
 
-    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (15/15)');
+    console.log('16) Teacher Email Verification Gate (pending -> 403 -> approve -> 200)...');
+    const regTeacher = await reqJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      body: {
+        username: 'yeni_ogretmen',
+        display_name: 'Yeni Öğretmen',
+        email: 'yeni@okul.edu.tr',
+        password: 'sifre123',
+        role: 'dokkaebi',
+      },
+    });
+    assert.equal(regTeacher.status, 202);
+    assert.equal(regTeacher.data.pending_approval, true);
+
+    const blockedLogin = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'yeni_ogretmen', password: 'sifre123' },
+    });
+    assert.equal(blockedLogin.status, 403, 'Unverified teacher must be blocked from login');
+
+    const { getDb } = await import('../db/database');
+    const tokRow = getDb()
+      .prepare('SELECT verification_token FROM users WHERE username = ?')
+      .get('yeni_ogretmen') as { verification_token: string };
+    assert.ok(tokRow?.verification_token);
+
+    const verifyRes = await fetch(
+      `${baseUrl}/api/auth/verify-teacher?token=${tokRow.verification_token}&action=approve`
+    );
+    assert.equal(verifyRes.status, 200);
+
+    const allowedLogin = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'yeni_ogretmen', password: 'sifre123' },
+    });
+    assert.equal(allowedLogin.status, 200, 'Approved teacher must be able to login');
+
+    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (16/16)');
   } finally {
     server.close();
     closeDb();

@@ -12,33 +12,53 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('incarnation');
   const [loading, setLoading] = useState(false);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setPendingNotice(null);
     try {
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const body =
         mode === 'login'
           ? { username, password }
-          : { username, display_name: displayName, password, role };
+          : { username, display_name: displayName, email: role === 'dokkaebi' ? email : '', password, role };
 
-      const res = await apiFetch<{ token: string; user: User }>(endpoint, {
+      const res = await apiFetch<{
+        token?: string;
+        user?: User;
+        pending_approval?: boolean;
+        message?: string;
+      }>(endpoint, {
         method: 'POST',
         body: JSON.stringify(body),
       });
-      setToken(res.token);
-      notify(
-        'Kozmik Akış Bağlantısı',
-        `Hoş geldin, ${res.user.display_name}!`,
-        res.user.role === 'dokkaebi' ? 'gold' : 'info'
-      );
-      onAuthenticated(res.user);
+
+      if (res.pending_approval) {
+        setPendingNotice(
+          res.message || 'Öğretmen başvurunuz alındı! Yönetici e-posta onayı sonrası giriş yapabilirsiniz.'
+        );
+        notify('Onay Bekleniyor', 'Yönetici onay e-postası gönderildi.', 'gold');
+        setMode('login');
+        return;
+      }
+
+      if (res.token && res.user) {
+        setToken(res.token);
+        notify(
+          'Kozmik Akış Bağlantısı',
+          `Hoş geldin, ${res.user.display_name}!`,
+          res.user.role === 'dokkaebi' ? 'gold' : 'info'
+        );
+        onAuthenticated(res.user);
+      }
     } catch (err) {
       notify(
         'Bağlantı Hatası',
@@ -155,6 +175,12 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
             </button>
           </div>
 
+          {pendingNotice && (
+            <div className="mb-4 p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
+              <strong>[ Yönetici E-posta Onayı Bekleniyor ]</strong> {pendingNotice}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
               <label className="block text-xs text-sky-200/80 mb-1">Kullanıcı Adı</label>
@@ -204,10 +230,25 @@ export function AuthScreen({ onAuthenticated, notify }: Props) {
                       }`}
                     >
                       <div className="font-semibold">Akış Muhafızı</div>
-                      <div className="opacity-75">Öğretmen Paneli</div>
+                      <div className="opacity-75">Öğretmen (E-posta Onaylı)</div>
                     </button>
                   </div>
                 </div>
+                {role === 'dokkaebi' && (
+                  <div>
+                    <label className="block text-xs text-amber-200 mb-1">
+                      Öğretmen E-posta Adresi (Yönetici onayı için gereklidir)
+                    </label>
+                    <input
+                      required
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="ogretmen@kurum.edu.tr"
+                      className="w-full bg-slate-950/75 border border-amber-400/40 focus:border-amber-300 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                    />
+                  </div>
+                )}
               </>
             )}
 
