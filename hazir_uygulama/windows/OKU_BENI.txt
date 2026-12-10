@@ -1,0 +1,13 @@
+WINDOWS MASAÜSTÜ (.EXE / .MSI) DERLEME BİLGİSİ
+==============================================
+Tauri v2 masaüstü uygulamaları hedef işletim sisteminde derlenir.
+
+Windows .exe / .msi kurulum dosyasını almak için 2 kolay yöntem:
+1) GitHub Actions: Projeyi GitHub'a yüklediğinizde ".github/workflows/build-all.yml"
+   Windows üzerinde otomatik derleme yapar (Actions > Artifacts > yildiz-akisi-desktop-windows).
+   İndirdiğiniz .exe / .msi dosyasını bu klasöre koyabilirsiniz.
+2) Windows Bilgisayarda: Proje klasöründe "pnpm --dir frontend tauri:build"
+   komutunu çalıştırdığınızda oluşan .exe/.msi dosyasını buraya kopyalayabilirsiniz.
+
+Not: Windows'ta Web sürümünü hemen açmak için "hazir_uygulama/web/web_baslat_windows.bat"
+dosyasına çift tıklayabilirsiniz.

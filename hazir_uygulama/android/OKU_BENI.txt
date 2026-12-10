@@ -1,0 +1,12 @@
+ANDROID APK DERLEME BİLGİSİ
+===========================
+Bu makinede Java (JDK) ve Android SDK kurulu olmadığı için .apk dosyası
+yerelde derlenemedi.
+
+Hazır Android projesi: ../../frontend/android/
+APK almak için 2 kolay yöntem:
+1) GitHub Actions: Projeyi GitHub'a yüklediğinizde ".github/workflows/build-all.yml"
+   otomatik olarak Android .apk dosyasını derler (Actions > Artifacts > yildiz-akisi-android-apk).
+   İndirdiğiniz .apk dosyasını doğrudan bu klasöre koyabilirsiniz.
+2) Android Studio: "frontend/android" klasörünü Android Studio ile açıp
+   Build > Build APK(s) dediğinizde oluşan .apk dosyasını buraya kopyalayabilirsiniz.

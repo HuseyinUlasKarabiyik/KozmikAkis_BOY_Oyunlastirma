@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+@keyframes starDrift {
+  0% { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: 120px 240px, -90px 180px, 0 0; }
+}
+
+@keyframes borderPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(56, 189, 248, 0.16), inset 0 0 18px rgba(14, 165, 233, 0.08); }
+  50% { box-shadow: 0 0 34px rgba(56, 189, 248, 0.30), inset 0 0 24px rgba(14, 165, 233, 0.14); }
+}
+
+@layer base {
+  body {
+    background-color: #030712;
+    background-image:
+      radial-gradient(1.5px 1.5px at 20% 30%, rgba(186, 230, 253, 0.55), transparent),
+      radial-gradient(1px 1px at 75% 20%, rgba(125, 211, 252, 0.45), transparent),
+      radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.20), transparent 38%),
+      radial-gradient(circle at 84% 14%, rgba(99, 102, 241, 0.16), transparent 36%),
+      radial-gradient(circle at 50% 92%, rgba(6, 182, 212, 0.12), transparent 42%),
+      linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+    background-size: 260px 260px, 340px 340px, 100% 100%, 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    background-attachment: fixed;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+/* Kozmik Akış — Holografik Mavi Sistem Penceresi */
+.orv-window {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(56, 189, 248, 0.025) 0px,
+      rgba(56, 189, 248, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(165deg, rgba(7, 20, 46, 0.92) 0%, rgba(4, 11, 26, 0.96) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow:
+    0 0 28px rgba(14, 165, 233, 0.18),
+    inset 0 0 20px rgba(56, 189, 248, 0.08),
+    inset 0 1px 0 rgba(186, 230, 253, 0.28);
+  backdrop-filter: blur(14px);
+  position: relative;
+}
+
+.orv-window::before,
+.orv-window::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: #7dd3fc;
+}
+
+.orv-window::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid #7dd3fc;
+  border-left: 2px solid #7dd3fc;
+  border-top-left-radius: 12px;
+}
+
+.orv-window::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid #7dd3fc;
+  border-right: 2px solid #7dd3fc;
+  border-bottom-right-radius: 12px;
+}
+
+/* Muhafız (Öğretmen) & Efsanevi Altın Holografik Pencere */
+.orv-window-gold {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(251, 191, 36, 0.025) 0px,
+      rgba(251, 191, 36, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(165deg, rgba(32, 22, 8, 0.92) 0%, rgba(10, 14, 28, 0.96) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  box-shadow:
+    0 0 28px rgba(245, 158, 11, 0.18),
+    inset 0 0 18px rgba(251, 191, 36, 0.08),
+    inset 0 1px 0 rgba(254, 240, 138, 0.25);
+  backdrop-filter: blur(14px);
+  position: relative;
+}
+
+.orv-window-gold::before,
+.orv-window-gold::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.orv-window-gold::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid #fde047;
+  border-left: 2px solid #fde047;
+  border-top-left-radius: 12px;
+}
+
+.orv-window-gold::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid #fde047;
+  border-right: 2px solid #fde047;
+  border-bottom-right-radius: 12px;
+}
+
+.sys-header-bar {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7dd3fc;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+}
+
+.orv-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.orv-btn-primary {
+  background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+  border: 1px solid rgba(125, 211, 252, 0.6);
+  box-shadow: 0 0 18px rgba(14, 165, 233, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all 0.18s ease;
+}
+
+.orv-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+}
+
+.orv-btn-gold {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all 0.18s ease;
+}
+
+.orv-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.5);
+  transform: translateY(-1px);
+}
+
+.sys-glow-pulse {
+  animation: borderPulse 4s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.45);
+  border-radius: 999px;
+}

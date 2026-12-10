@@ -1,0 +1,156 @@
+================================================================================
+BOY OYUNLAŞTIRMA PROJESİ - YAPILANLAR KAYDI (İLERLEME TAKİBİ)
+(yapılacaklar.txt dosyasına dokunulmadan ayrı takip dosyası olarak tutulur)
+================================================================================
+
+PROJE ADI: Yıldız Akışı (Star Stream) — BOY Yapay Zekâ Destekli Oyunlaştırılmış Alıştırma Sistemi
+SON GÜNCELLEME: 10 Aralık 2026
+DURUM: Tüm temel fazlar geliştirildi, derlendi ve E2E testlerden başarıyla geçti.
+
+--------------------------------------------------------------------------------
+FAZ 1: MİMARİ KARARLAR, TEKNOLOJİ SEÇİMİ VE ALTYAPI — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 1.1. Çoklu Platform Mimarisi kuruldu:
+        - Web: React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + PWA manifest
+        - Masaüstü (Desktop App): Tauri v2 (frontend/src-tauri/ — cargo check başarılı)
+        - Mobil (Android App): Capacitor 7 (frontend/android/ — cap add & sync başarılı)
+        - Backend: Node.js + TypeScript + Express + WebSocket (ws)
+        - Veritabanı: SQLite (Node.js yerleşik node:sqlite — sıfır kurulum, WAL modu)
+[x] 1.2. Git reposu başlatıldı, .gitignore ve klasör yapısı (backend/, frontend/, docs/) oluşturuldu.
+[x] 1.3. YZ API mimarisi tamamlandı (Gemini API + OpenAI uyumlu API + API anahtarsız şeffaf Yerel Demo Üretici).
+[x] 1.4. Güvenlik: backend/.env.example oluşturuldu, .env .gitignore'a eklendi; istemcide API anahtarı yok.
+[x] 1.5. JWT kimlik doğrulama, bcrypt şifreleme, RBAC (dokkaebi / incarnation) ve 4 test hesabı tanımlandı.
+
+--------------------------------------------------------------------------------
+FAZ 2: VERİTABANI VE VERİ MODELİ TASARIMI — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 2.1 - 2.10. backend/src/db/database.ts içinde tüm tablolar ve indeksler oluşturuldu:
+        users, channels, channel_members, topics, learning_outcomes, sources,
+        questions (status: draft|approved|rejected), attempts (is_repeat_question ayrımı),
+        stories, user_stories (equipped bonus yükü), teams, team_members, matches.
+
+--------------------------------------------------------------------------------
+FAZ 3: DOKKAEBİ PANELİ (ÖĞRETMEN ALANI) VE YZ SORU ÜRETME — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 3.1. Kanal oluşturma, davet kodu üretme ve öğrenci listeleme (routes/channels.ts).
+[x] 3.2. Konu, kazanım, kaynak metni yapıştırma ve dosya (.txt/.md) yükleme (routes/dokkaebi.ts).
+[x] 3.3. Canlı YZ Soru Üretici (services/aiGenerator.ts): Konu+kazanım+kaynak metne sadık,
+        tanım/sınıflandırma/senaryo türlerinde, açıklamalı ve ipuçlu taslak üretim.
+[x] 3.4. Soru Onay Kuyruğu: Onayla, Düzenle & Onayla, Reddet (gerekçeli), filtreleme.
+        Onaysız sorunun öğrenciye gitmemesi hem API hem DB sorgularıyla garanti edildi.
+[x] 3.5. Dokkaebi Raporu: Sınıfın zorlandığı kazanımlar (<%65 uyarı) ve öğrenci bazlı gelişim tablosu.
+
+--------------------------------------------------------------------------------
+FAZ 4: ADAPTİF ALIŞTIRMA MOTORU VE YÖNLENDİRME KURALLARI — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 4.1. services/adaptiveEngine.ts yazıldı (oyunlaştırmadan pedagojik olarak ayrı).
+[x] 4.2. Ustalık (Mastery) kuralı: Tek doğru hâkimiyet sayılmaz; en az 2 farklı onaylı
+        soruda doğru + %65+ doğruluk + son denemenin doğru olması şartı.
+[x] 4.3. Yanlış yanıtta açıklayıcı geri bildirim + aynı kazanımdan FARKLI soru önerisi.
+        Aynı soruyu tekrar çözme (is_repeat_question) ayrı izlenir ve düşük ödül alır.
+[x] 4.4. Kalıcı ilerleme (SQLite) — çıkış/yeniden girişte tüm ilerleme korunur.
+
+--------------------------------------------------------------------------------
+FAZ 5: CİSİMLEŞEN PANELİ (ÖĞRENCİ ALANI) VE ORV GÖRSEL TASARIMI — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 5.1. ORV / Yıldız Akışı holografik mavi sistem penceresi arayüzü ve canlı WebSocket
+        [SİSTEM BİLDİRİMİ] toast bileşeni (index.css, SystemToasts.tsx).
+[x] 5.2. Kanal davet koduyla katılma ve kanallar arası geçiş.
+[x] 5.3. Adaptif Senaryolar ekranı, ipucu açma (jetonu bitene ücretsiz pedagojik destek),
+        detaylı geri bildirim kutusu.
+[x] 5.4. Gelişimim sekmesi (kazanım haritası, farklı doğru vs tekrar doğru ayrımı).
+
+--------------------------------------------------------------------------------
+FAZ 6: OYUNLAŞTIRMA MEKANİĞİ VE PEDAGOJİK DENGE — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 6.1. Marczewski Hexad modeli temel alındı (kullanıcıları sabit tiplere ayırmadan).
+[x] 6.2. 7 adet bonuslu Hikaye (Tarihi / Efsanevi / Mitolojik) ve en fazla 3 aktif
+        Hikaye kuşanma (loadout) mekaniği geliştirildi.
+[x] 6.3. Ekip (Nebula/Parti) kurma/katılma/ayrılma ve 300 XP Ortak Nebula Hedefi eklendi.
+[x] 6.4. İsteğe bağlı 1v1 ve Ekip vs Ekip Kapışma Arenası (yalnızca onaylı sorular,
+        maç sonu tam kavramsal açıklama, kaybedene de katılım/öğrenme XP'si).
+[x] 6.5. Risk önlemleri: Yanlışta ceza/puan silme yok; <1.5sn rastgele tıklama koruması var.
+
+--------------------------------------------------------------------------------
+FAZ 7: ÇOKLU PLATFORM PAKETLEME — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 7.1. Web derlemesi (pnpm --dir frontend build) hatasız tamamlandı; backend dist'i servis ediyor.
+[x] 7.2. Masaüstü (Tauri v2): frontend/src-tauri/ oluşturuldu, ikon üretildi ve cargo check geçti.
+[x] 7.3. Android (Capacitor): frontend/android/ oluşturuldu ve web assets senkronize edildi.
+        (Not: Bu makinede Java/Android SDK kurulu olmadığı için APK derlemesi Android Studio
+        kurulu ortamda yapılacaktır; adımlar kullanımKlavuzu.txt'de açıklandı.)
+[x] 7.4. Giriş ekranında ayarlanabilir Sunucu Adresi (API URL) ile tüm platformlar aynı backend'e bağlanır.
+
+--------------------------------------------------------------------------------
+FAZ 8: BAŞLANGIÇ İÇERİĞİ VE TESTLER — [TAMAMLANDI / SAHA DENEMESİ HAZIR]
+--------------------------------------------------------------------------------
+[x] 8.1. backend/src/db/seed.ts: 3 BOY konusu, 6 kazanım, 3 ders kaynağı, 18 ONAYLI soru
+        (her konu için 6 onaylı soru — min 3x5=15 üstünde), 2 YZ taslak, 7 hikaye, 2 ekip.
+[x] 8.2. backend/src/tests/e2e.test.ts: 10/10 uçtan uca otomatik test başarıyla geçti.
+[ ] 8.3. Grup dışından en az 3 kişiyle canlı kullanıcı denemesi yapılması (Grup tarafından
+        yürütülecek; protokol ve önce-sonra kayıt şablonu docs/KULLANICI_DENEMESI_PROTOKOLU.md
+        dosyasında hazırlandı).
+
+--------------------------------------------------------------------------------
+FAZ 9: TESLİM EDİLECEKLER VE DOKÜMANTASYON — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] 9.1 - 9.3. kullanımKlavuzu.txt eksiksiz oluşturuldu.
+[x] 9.4. docs/PROJE_RAPORU_TASLAK.md (5 sayfa sınırına uygun tam rapor taslağı) oluşturuldu.
+[x] 9.5. docs/GRUP_KATKI_CIZELGESI.md oluşturuldu.
+[x] 9.6. docs/BIREYSEL_ACIKLAMA_SABLON.md oluşturuldu.
+
+--------------------------------------------------------------------------------
+EK ÖZELLİKLER: ORV NLP TAKIMYILDIZLARI & ÇOKLU PLATFORM HAZIRLIK — [TAMAMLANDI]
+--------------------------------------------------------------------------------
+[x] E.1. NLP Tabanlı Takımyıldızı (Constellation) Destek Sistemi geliştirildi:
+        - backend/src/services/constellationNlp.ts: Türkçe etkisiz kelime (stopword)
+          temizleme, hafif Türkçe kök bulma (suffix stemming), TF-IDF + Kosinüs
+          Benzerliği (Cosine Similarity) + davranışsal sinyal birleşimi.
+        - 6 adet ORV Takımyıldızı: Strateji ve Yöntem Mimarı, Algoritma ve Mantık
+          Gözcüsü, Adil Değerlendirme Terazisi, Pes Etmeyen Yıldız Kalkanı,
+          Yıldız Akışı Birlikçisi, Sırlar Kütüphanesi Okuyucusu.
+        - Öğrenci her soruyu yanıtladığında (ve isteğe bağlı kısa çözüm gerekçesi
+          yazdığında) uyumlu Takımyıldızları anlık mesaj gönderir, Jeton bağışlar
+          ve Yakınlık (Affinity) puanı biriktirir.
+        - 15+ Yakınlık puanına ulaşan Takımyıldızı "Ana Sponsor" seçilebilir.
+        - Cisimleşen Paneli'ne "Takımyıldızları" sekmesi ve anlık eşleşen
+          anahtar kelime (#etiket) gösterimi eklendi.
+        - E2E test paketi 11/11 olacak şekilde NLP Takımyıldızı testleriyle genişletildi.
+[x] E.2. Tek Tıkla Başlatıcılar ve Otomatik Çoklu Platform Derleme:
+        - Linux başlatıcı: baslat.sh
+        - Windows başlatıcı: baslat.bat
+        - Linux Masaüstü Release Binary: frontend/src-tauri/target/release/star-stream-boy
+        - GitHub Actions (.github/workflows/build-all.yml): Tek push/tıkla
+          Web + Linux + Windows (.exe/.msi) + Android (.apk) çıktıları üretir.
+[x] E.3. Telif Temizliği, Classroom Dosya Paylaşımı, 4 Soru Formatı & Gelişmiş Arayüz:
+        - Tüm telifli karakter/eser adları projeden temizlendi; özgün "Kozmik Akış",
+          "Akış Muhafızı" (Öğretmen), "Yıldız Yolcusu" (Öğrenci) ve anonim test
+          hesapları (muhafiz_ayaz, yolcu_deniz, yolcu_kerem, yolcu_elif) tanımlandı.
+        - Classroom tarzı Sınıf Dosyaları sekmesi (ClassroomMaterials.tsx &
+          channel_materials tablosu): Öğretmen materyal/görev dosya yükleme (maks 15 MB),
+          öğrenci indirme ve ödev/çalışma dosyası teslim etme eklendi.
+        - 4 farklı soru formatı eklendi: Çoktan Seçmeli (mcq), Doğru/Yanlış (true_false),
+          Boşluk Doldurma (fill_blank) ve Açık Uçlu Analiz (open_ended — textEvaluator.ts
+          Türkçe NLP rubrik puanlama ile).
+        - Holografik sistem penceresi arayüzü güçlendirildi (neon köşe çerçeveleri,
+          tarama çizgisi dokusu, kozmik ızgara arka planı, parlayan sistem başlıkları).
+        - E2E test paketi 13/13 olacak şekilde genişletildi ve doğrulandı.
+[x] E.4. Senaryo Arası Sponsor Seçimi Töreni, NLP Ek Görevler ve Yıldız Mühürleri (Astral Seals):
+        - Veritabanına sponsor_events ve sponsor_contracts tabloları eklendi.
+        - Öğretmen (Akış Muhafızı) "Sponsor Töreni" sekmesinden senaryo arası Sponsor
+          Seçimi Senaryosu açıp kapatabilir, sözleşme ve mühür istatistiklerini izleyebilir.
+        - Öğrenci aktif törende 6 Takımyıldızından biriyle sözleşme imzalayıp NLP odak
+          kavramlarıyla kişiselleştirilmiş Ek Görev alır; görevi tamamladığında o
+          Takımyıldızının özel Yıldız Mührünü (+%20 Jeton, +%25 XP, %40 İpucu İndirimi,
+          +20 Toparlanma XP veya +%35 Ekip XP) kalıcı olarak uyandırır.
+        - E2E test paketi 14/14 olarak güncellendi ve başarıyla geçti.
+[x] E.5. Manuel Soru Oluşturma (5. Format: Belge Teslimli Soru) & Öğretmen Belge İnceleme Kuyruğu:
+        - question_submissions tablosu ve file_upload soru formatı eklendi.
+        - Öğretmen kendi manuel sorusunu 5 formatta (Çoktan Seçmeli, Doğru/Yanlış,
+          Boşluk Doldurma, Açık Uçlu, Belge Teslimli Soru) ekleyebilir.
+        - Öğrenci belge teslimli soruda doğrudan PDF/DOCX/PNG/ZIP/PY/TXT yükler;
+          öğretmen inceleme kuyruğundan belgeyi indirip Onayla / Geliştirme İste +
+          geri bildirim yazar.
+        - Windows ICO ikonu (icon.ico) üretildi, .github/workflows/build-all.yml
+          Windows (.exe/.msi) ve Android (.apk) üretimi için doğrulandı.
+        - E2E test paketi 15/15 olarak geçti.

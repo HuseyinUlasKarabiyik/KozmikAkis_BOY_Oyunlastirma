@@ -1,0 +1,18 @@
+[package]
+name = "star-stream-boy"
+version = "1.0.0"
+description = "Yıldız Akışı — BOY Oyunlaştırılmış Alıştırma Sistemi Masaüstü Uygulaması"
+authors = ["BOY Proje Grubu"]
+edition = "2021"
+
+[lib]
+name = "star_stream_boy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

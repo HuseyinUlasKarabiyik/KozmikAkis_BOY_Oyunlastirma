@@ -1,0 +1,286 @@
+================================================================================
+YILDIZ AKIŞI (STAR STREAM) — BOY OYUNLAŞTIRILMIŞ ALIŞTIRMA SİSTEMİ
+KURULUM VE KULLANIM KILAVUZU (kullanımKlavuzu.txt)
+================================================================================
+
+1. PROJE HAKKINDA
+--------------------------------------------------------------------------------
+Kozmik Akış (Astral Stream), Bilgisayar Eğitiminde Öğretim Yöntemleri (BOY)
+dersi için geliştirilmiş, holografik sistem penceresi temalı, yapay zekâ (YZ)
+destekli adaptif alıştırma, sınıf dosya paylaşımı (Classroom tarzı) ve
+oyunlaştırma platformudur.
+
+Platform 3 ortamı tek bir ortak kod tabanıyla destekler:
+  1) Web Uygulaması (Tarayıcı + PWA desteği)
+  2) Masaüstü Uygulaması (Tauri v2 — Linux / Windows / macOS)
+  3) Android Uygulaması (Capacitor — frontend/android Gradle projesi)
+
+Özgün Kavram Sözlüğü (Telifsiz):
+  - Akış Muhafızı = Öğretmen (Kanal yöneticisi, dosya/soru paylaşan ve onaylayıcı)
+  - Yıldız Yolcusu= Öğrenci (4 farklı formatta soru çözen, dosya teslim eden)
+  - Kanal         = Sınıf / Ders alanı (Davet kodu ile katılım)
+  - Senaryo       = Konu / Alıştırma kapsamı
+  - Hikaye        = Bonuslu Rozet (Pasif/aktif oyun içi bonuslar verir)
+  - Ekip / Küme   = İşbirlikçi öğrenci takımı
+  - Kapışma       = İsteğe bağlı 1v1 veya Ekip vs Ekip bilgi düellosu
+  - Takımyıldızı  = Öğrencinin yanıtlarını ve çözüm notlarını basit NLP
+                    algoritmalarıyla (Türkçe kök bulma + TF-IDF + Kosinüs
+                    Benzerliği) analiz edip destek mesajı ve Jeton bağışlayan
+                    sponsorlar (6 farklı Takımyıldızı)
+
+Desteklenen 4 Soru Formatı:
+  1) Çoktan Seçmeli (4 şıklı)
+  2) Doğru / Yanlış
+  3) Boşluk Doldurma (Türkçe NLP kök/eşanlamlı eşleştirme ile)
+  4) Açık Uçlu Senaryo Analizi (Türkçe NLP anahtar kavram rubriği ile)
+
+
+2. SİSTEM GEREKSİNİMLERİ
+--------------------------------------------------------------------------------
+- Node.js v22.5+ (Önerilen: v24 veya v26 — yerleşik node:sqlite kullanılır)
+- pnpm (Paket yöneticisi)
+- Masaüstü (Tauri) derlemesi için: Rust (cargo/rustc) ve Linux'ta WebKitGTK 4.1
+- Android (APK) derlemesi için: Java JDK 17+ ve Android Studio / Android SDK
+
+
+3. KURULUM VE ÇALIŞTIRMA ADIMLARI
+--------------------------------------------------------------------------------
+
+3.1. Backend (Sunucu ve Veritabanı) Kurulumu
+  1) Backend klasörüne girin ve bağımlılıkları yükleyin:
+     cd backend
+     pnpm install
+
+  2) Ortam değişkenleri (.env) dosyasını oluşturun:
+     cp .env.example .env
+
+     Not: Güvenlik gereği API anahtarları kaynak kodda yer almaz.
+     backend/.env dosyasını açıp kendi anahtarlarınızı ekleyebilirsiniz
+     (Ayrıntılar için Bölüm 4'e bakın).
+
+  3) Başlangıç verilerini (3 BOY konusu, 6 kazanım, 18 onaylı soru,
+     2 YZ taslağı, 7 hikaye, 2 ekip ve test hesapları) yükleyin:
+     pnpm seed
+
+  4) Sunucuyu başlatın:
+     Tek tıkla başlatma (Linux):   ./baslat.sh
+     Tek tıkla başlatma (Windows): baslat.bat
+     Geliştirme modu:              pnpm dev
+     Üretim modu:                  pnpm build && pnpm start
+
+     Sunucu varsayılan olarak http://localhost:4000 adresinde çalışır.
+     frontend/dist derlenmişse backend aynı zamanda Web arayüzünü de
+     doğrudan http://localhost:4000 üzerinden servis eder!
+
+3.2. Web Uygulaması (Geliştirme ve Üretim)
+  cd frontend
+  pnpm install
+
+  Geliştirme modu (Vite HMR):
+     pnpm dev
+     -> Tarayıcıdan http://localhost:5173 adresine gidin.
+
+  Üretim derlemesi:
+     pnpm build
+     -> Derlenen dosyalar frontend/dist içine oluşur. Backend çalışırken
+        doğrudan http://localhost:4000 adresinden açılabilir.
+
+3.3. Masaüstü Uygulaması (Desktop App — Tauri v2)
+  Ön koşul: Backend'in çalışıyor olması gerekir (http://localhost:4000).
+
+  Geliştirme penceresi açmak için:
+     cd frontend
+     pnpm tauri:dev
+
+  Kurulabilir masaüstü paketi (.deb / .AppImage / .exe) üretmek için:
+     cd frontend
+     pnpm tauri:build
+
+  Hazır Linux Masaüstü Uygulaması (Tek Tıkla Başlatıcı):
+     hazir_uygulama/linux/masaustu_baslat.sh
+     (Arka plan sunucusu açık değilse otomatik başlatır ve doğrudan
+      hazir_uygulama/linux/kozmik-akis-linux masaüstü uygulamasını açar.)
+
+  Hazır Web Başlatıcıları:
+     Linux:   hazir_uygulama/web/web_baslat_linux.sh
+     Windows: hazir_uygulama/web/web_baslat_windows.bat
+
+  Otomatik Windows (.exe/.msi) + Linux + Android (.apk) Derlemesi (GitHub Actions):
+     Projeyi GitHub'a yüklediğinizde ".github/workflows/build-all.yml" dosyası
+     otomatik olarak Web, Linux, Windows ve Android APK paketlerini derleyip
+     Actions > Artifacts altında indirilebilir olarak sunar.
+
+  Not: Masaüstü uygulamasında giriş ekranındaki "Sunucu Adresi Ayarı"
+  bölümünden http://localhost:4000 (veya uzak sunucu IP'si) girilebilir.
+
+3.4. Android Uygulaması (Capacitor)
+  Web derlemesini Android projesine senkronize etmek için:
+     cd frontend
+     pnpm build
+     pnpm cap:sync
+
+  APK üretmek için (Android Studio kurulu bir bilgisayarda):
+     - Android Studio ile "frontend/android" klasörünü açın
+     - Build > Build Bundle(s) / APK(s) > Build APK(s) adımlarını izleyin
+     - Emülatörde test ederken sunucu adresi varsayılan olarak
+       http://10.0.2.2:4000 (host bilgisayarın localhost:4000 portu) seçilir.
+     - Gerçek telefonda aynı Wi-Fi ağındayken giriş ekranındaki
+       "Sunucu Adresi Ayarı"ndan bilgisayarınızın yerel IP adresini
+       (örn. http://192.168.1.25:4000) girmeniz yeterlidir.
+
+
+4. YAPAY ZEKÂ (YZ) BAĞLANTI AYARLARI VE MALİYET BİLGİSİ
+--------------------------------------------------------------------------------
+Backend üç farklı YZ çalışma modunu destekler (backend/.env içinden yönetilir):
+
+  A) Google Gemini API (Önerilen — Ücretsiz Kota Mevcuttur)
+     AI_PROVIDER=gemini
+     GEMINI_API_KEY=buraya_gemini_api_anahtarinizi_yazin
+     GEMINI_MODEL=gemini-2.5-flash
+     Maliyet: Google AI Studio ücretsiz kullanım kotası ders kapsamındaki
+     soru üretimi için yeterlidir.
+
+  B) OpenAI Uyumlu API (Alternatif)
+     AI_PROVIDER=openai
+     OPENAI_API_KEY=buraya_openai_anahtarinizi_yazin
+     OPENAI_BASE_URL=https://api.openai.com/v1
+     OPENAI_MODEL=gpt-4o-mini
+     Maliyet: Kullanım başına token ücreti uygulanır (kullandığın kadar öde).
+
+  C) Yerel Demo Soru Üretici (API Anahtarı Yoksa Otomatik Devreye Girer)
+     AI_PROVIDER=demo (veya GEMINI_API_KEY boş bırakıldığında)
+     Özellik: API anahtarı girilmeden de öğretmenin eklediği kaynak metin ve
+     kazanımdan taslak çoktan seçmeli sorular üreterek tüm inceleme/onay/red
+     akışının test edilmesini sağlar. Arayüzde şeffaf biçimde hangi sağlayıcının
+     kullanıldığı gösterilir.
+
+Gizlilik ve Güvenlik Kuralı:
+  - API anahtarları YALNIZCA backend/.env içinde saklanır; tarayıcıya,
+    Android uygulamasına veya kaynak koda asla gömülmez.
+  - YZ servisine yalnızca öğretmenin seçtiği konu, kazanım ve kaynak metni
+    gönderilir; öğrencilerin kişisel bilgileri YZ servisine aktarılmaz.
+
+
+5. HAZIR TEST HESAPLARI VE KANAL BİLGİLERİ
+--------------------------------------------------------------------------------
+Gerçek öğrenci verileri yerine aşağıdaki anonim test hesapları tanımlıdır
+(Giriş ekranında tek tıkla seçilebilir; tüm şifreler: demo123):
+
+  Rol                       | Kullanıcı Adı | Şifre   | Açıklama
+  --------------------------+---------------+---------+-------------------------
+  Akış Muhafızı (Öğretmen)  | muhafiz_ayaz  | demo123 | Kanal & Soru Yöneticisi
+  Yıldız Yolcusu (Öğrenci 1)| yolcu_deniz   | demo123 | Kuzey Yıldızı Ekibi üyesi
+  Yıldız Yolcusu (Öğrenci 2)| yolcu_kerem   | demo123 | Kozmik Gezginler üyesi
+  Yıldız Yolcusu (Öğrenci 3)| yolcu_elif    | demo123 | Kuzey Yıldızı Ekibi üyesi
+
+  Varsayılan Kanal (Sınıf) Kodu: BOY-2026
+  Başlangıç Kapsamı: 3 BOY Konusu, 6 Kazanım, 23 Onaylı Soru (4 farklı format),
+                     2 YZ Taslak Soru, 2 Classroom Paylaşımı, 7 Hikaye, 6 Takımyıldızı
+
+
+6. AKIŞ MUHAFIZI PANELİ (ÖĞRETMEN) KULLANIM ADIMLARI
+--------------------------------------------------------------------------------
+1) Giriş: "muhafiz_ayaz" hesabıyla giriş yapın.
+2) Sınıf Dosyaları (Classroom) Sekmesi:
+   - Ders materyalleri (PDF, DOCX, PPTX, ZIP, PNG, TXT — maks. 15 MB) veya
+     Görev/Ödev duyuruları paylaşın; öğrencilerin yüklediği ödev teslimlerini
+     görüntüleyip indirin.
+3) Kanal Yönetimi: Üst bardan mevcut kanalı (BOY-2026) seçebilir veya
+   "Kanal Aç" butonuyla yeni bir sınıf kanalı oluşturup davet kodunu
+   öğrencilerle paylaşabilirsiniz.
+3) Kapsam & Kaynaklar Sekmesi:
+   - Yeni konu (Senaryo) ve kazanım (KZN-X.Y) ekleyin.
+   - Ders notunu metin olarak yapıştırın veya .txt/.md dosyası yükleyin.
+4) YZ Soru Üretici Sekmesi:
+   - Konu, hedef kazanım, dayanak kaynak metni, soru adedi, soru türü
+     (Karışık / Senaryo / Sınıflandırma / Tanım) ve zorluk seçin.
+   - "YZ ile Taslak Soru Üret" butonuna basın. Üretilen sorular doğrudan
+     Onay Kuyruğuna "Taslak" olarak eklenir.
+5) Soru Onayı Sekmesi:
+   - Taslak soruları inceleyin.
+   - "Onayla" ile soruyu öğrenci havuzuna açın, "Düzenle" ile metni/şıkları/
+     açıklamayı düzeltip onaylayın veya "Reddet" ile gerekçe belirterek
+     engelleyin.
+   - KURAL: Onaylanmamış hiçbir soru öğrencilere ve kapışmalara gönderilmez.
+6) Dokkaebi Raporu Sekmesi:
+   - Sınıf genelinde en çok zorlanılan kazanımları (doğruluk <%65 olanlar
+     kırmızı uyarıyla en üstte listelenir) ve öğrenci bazlı ustalık/hata
+     durumunu inceleyin.
+
+
+7. CİSİMLEŞEN PANELİ (ÖĞRENCİ) KULLANIM ADIMLARI
+--------------------------------------------------------------------------------
+1) Giriş ve Kanala Katılma:
+   - Test öğrenci hesaplarından biriyle giriş yapın (veya yeni Cisimleşen
+     hesabı oluşturun).
+   - Üst bardaki "Kanal Kodu" alanına öğretmenin verdiği kodu (örn. BOY-2026)
+     yazıp "Katıl" butonuna basın.
+2) Senaryolar (Adaptif Alıştırma) Sekmesi:
+   - Sistem öğrenme ihtiyacınıza göre sıradaki onaylı soruyu otomatik seçer
+     ve neden seçtiğini üst kutuda açıklar.
+   - Zorlanırsanız "İpucu İste" butonunu kullanabilirsiniz (Jetonunuz biterse
+     pedagojik destek ücretsiz sağlanır).
+   - Yanlış yanıt verdiğinizde puan silinmez; kavramı açıklayan detaylı geri
+     bildirim gösterilir ve sistem bu kazanım için birazdan FARKLI bir onaylı
+     soru önerir.
+3) Takımyıldızları Sekmesi (NLP Tabanlı Sponsor Sistemi):
+   - Alıştırma çözerken isteğe bağlı "Kısa Çözüm Gerekçen" kutusuna 1 cümle
+     yazabilir veya doğrudan şıkkı işaretleyebilirsiniz.
+   - Basit NLP motoru (Türkçe Kök Bulma + TF-IDF + Kosinüs Benzerliği) yanıt
+     bağlamınızı ve davranış sinyallerinizi (hata sonrası toparlanma vb.) analiz
+     ederek uyumlu Takımyıldızlarından anlık destek mesajı ve Jeton bağışı
+     tetikler.
+   - Takımyıldızları sekmesinden hangi anahtar kelimelerle eşleştiğinizi,
+     Yakınlık (Affinity) puanınızı görebilir ve 15+ puana ulaşan bir
+     Takımyıldızını "Ana Sponsor" seçebilirsiniz.
+   - Senaryo Arası Sponsor Seçimi Töreni: Akış Muhafızı (Öğretmen) bir Sponsor
+     Seçimi Senaryosu başlattığında, Takımyıldızları sekmesinden bir
+     Takımyıldızı ile sözleşme imzalayıp NLP tabanlı Ek Görevi tamamlayarak
+     o Takımyıldızının özel Yıldız Mührünü (pasif/aktif güç bonusu) kalıcı
+     olarak kazanabilirsiniz.
+4) Gelişimim Sekmesi:
+   - Kazanım bazlı ustalık durumunuzu (Ustalık / Gelişiyor / Pekiştirme Gerekli)
+     takip edin.
+   - Sistem aynı soruyu tekrar çözme (hatırlama) ile yeni bir sorudaki başarıyı
+     ayrı izler; tek bir doğru yanıt ustalık sayılmaz.
+   - Çıkış yapıp tekrar girdiğinizde tüm ilerlemeniz korunur.
+4) Hikayeler Sekmesi (Bonuslu Rozetler):
+   - Sağlıklı öğrenme davranışlarıyla (hata sonrası toparlanma, senaryo
+     çözümleme, kazanım ustalığı, ekip katılımı) Hikayeler kazanın.
+   - Aynı anda en fazla 3 Hikaye kuşanarak aktif Jeton, XP, İpucu İndirimi,
+     Toparlanma Kalkanı veya Ekip XP bonuslarını etkinleştirin.
+5) Ekipler (Nebula) Sekmesi:
+   - Kanal içinde yeni bir ekip kurun veya mevcut bir ekibe katılın.
+   - Çözdüğünüz her alıştırma ekibinizin "Ortak Nebula Hedefi" (300 XP)
+     çubuğuna katkı sağlar.
+6) Kapışma (Düello Arenası) Sekmesi:
+   - İsteğe bağlı olarak başka bir öğrenciyle (1v1) veya rakip bir ekiple
+     (Ekip vs Ekip) 3 onaylı soruluk bilgi kapışması başlatın.
+   - Kapışma sonunda tüm soruların açıklamaları gösterilir; kaybeden taraf da
+     öğrenme/katılım XP'si kazanır.
+
+
+8. OTOMATİK TESTLERİN ÇALIŞTIRILMASI
+--------------------------------------------------------------------------------
+Sistemin zorunlu pedagojik ve teknik kurallarını doğrulayan uçtan uca (E2E)
+test paketini çalıştırmak için:
+  cd backend
+  pnpm test
+
+Test paketi şunları doğrular:
+  - Onaysız/taslak ve reddedilmiş soruların öğrencilere asla görünmemesi
+  - Yanlış yanıt sonrası açıklayıcı geri bildirim + farklı soru yönlendirmesi
+  - Tek doğrunun ustalık sayılmaması ve tekrar soru ayrımı
+  - Yeniden girişte ilerlemenin korunması
+  - Hikaye kilidi açma, 1v1 kapışma ve Dokkaebi raporunun çalışması
+
+
+9. DERS KAPSAMINDA YENİDEN KULLANIM VE SÜRDÜRME KOŞULLARI
+--------------------------------------------------------------------------------
+- Tüm veriler standart yerel SQLite veritabanında (backend/data/star_stream.db)
+  tutulur; ek veritabanı sunucusu kurulumu gerektirmez.
+- Yeni dönemlerde öğretim elemanı Dokkaebi panelinden yeni bir Kanal açarak
+  (eski verileri bozmadan) yeni konu, kazanım ve kaynaklarla sistemi
+  doğrudan kullanmaya devam edebilir.
+- Kaynak kod modüler TypeScript (Backend + React) yapısındadır; açık kaynak
+  bağımlılıklar kullanır ve ücretli geliştirme aracı zorunluluğu yoktur.

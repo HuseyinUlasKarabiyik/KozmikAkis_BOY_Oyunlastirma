@@ -1,0 +1,229 @@
+================================================================================
+BOY OYUNLAŞTIRMA PROJESİ - YAPILACAKLAR VE PROJE PLANI
+Tema: Omniscient Reader's Viewpoint (ORV) / Yıldız Akışı (Star Stream)
+Ders: Bilgisayar Eğitiminde Öğretim Yöntemleri (BOY)
+================================================================================
+
+--------------------------------------------------------------------------------
+0. PROJE ÖZETİ VE ORV KAVRAM EŞLEŞTİRMESİ
+--------------------------------------------------------------------------------
+Amaç: Öğretmenin konu/kazanım ve kaynak belirleyebildiği, YZ desteğiyle soru
+üretip onaylayabildiği, öğrencilerin yalnızca onaylı sorularla adaptif olarak
+alıştırma yaptığı, ORV temalı, çoklu platform (Web + Masaüstü + Android)
+oyunlaştırılmış alıştırma sistemi geliştirmek.
+
+ORV <-> Eğitim Kavram Eşleştirmesi:
+- Dokkaebi          = Öğretmen (Kanal yöneticisi, senaryo/soru üreticisi ve onaylayıcı)
+- Cisimleşen        = Öğrenci (Alıştırma yapan, hikaye toplayan, ekibe katılan)
+- Kanal (Channel)   = Sınıf / Ders alanı (Davet kodu ile katılım, ayrı istatistik)
+- Senaryo           = Konu / Alıştırma seti (Ana Senaryo: zorunlu konular, Alt Senaryo: pekiştirme)
+- Hikaye (Story)    = Bonuslu Rozet Sistemi (Sadece görsel değil, pasif/aktif oyun içi bonuslar verir)
+- Ekip (Nebula/Parti)= Öğrenci takımları (İşbirlikçi görevler ve takım kapışmaları)
+- Kapışma           = Bireysel (1v1) veya Ekip vs Ekip bilgi düelloları
+- Jeton (Coin) / XP = Gelişim ve ödül birimi (İpucu açma, özelleştirme, sıralama/gelişim)
+- Sistem Penceresi  = ORV tarzı mavi holografik bildirim ve geri bildirim arayüzleri
+
+--------------------------------------------------------------------------------
+FAZ 1: MİMARİ KARARLAR, TEKNOLOJİ SEÇİMİ VE ALTYAPI
+--------------------------------------------------------------------------------
+[ ] 1.1. Çoklu Platform (Web + Desktop + Android) mimarisine karar verilmesi
+        - Önerilen Yaklaşım A (Tek Web Kod Tabanı):
+          * Frontend: React + TypeScript + Vite + Tailwind CSS (Web sitesi doğrudan çalışır)
+          * Masaüstü (Desktop App): Tauri veya Electron ile aynı arayüzün paketlenmesi
+          * Mobil (Android App): Capacitor ile aynı arayüzün Android APK/AAB çıktısı
+        - Alternatif Yaklaşım B: Flutter (Web + Linux/Windows Desktop + Android)
+        - Backend: Node.js (Express/NestJS) veya Python (FastAPI)
+        - Veritabanı: PostgreSQL (veya geliştirme/teslim kolaylığı için SQLite/Supabase)
+        - Gerçek Zamanlı İletişim (Kapışma & Bildirimler için): WebSocket / Socket.io
+[ ] 1.2. Git reposunun kurulması, klasör yapısının ve branch stratejisinin belirlenmesi
+[ ] 1.3. Ücretsiz/kota dostu YZ API sağlayıcısının seçilmesi (örn. Gemini API / OpenAI API)
+        - Kota, maliyet ve erişim koşullarının dokümante edilmesi
+[ ] 1.4. Güvenlik altyapısının hazırlanması
+        - API anahtarlarının yalnızca backend üzerinde (.env) tutulması
+        - İstemci tarafında (Web/Android/Desktop) hiçbir gizli anahtarın yer almaması
+        - .env.example dosyasının oluşturulması ve .env'nin .gitignore'a eklenmesi
+[ ] 1.5. Kimlik doğrulama ve rol tabanlı yetkilendirme (RBAC)
+        - Dokkaebi (Öğretmen) ve Cisimleşen (Öğrenci) rolleri
+        - Test hesaplarının (gerçek kişisel veri olmadan) tanımlanması
+
+--------------------------------------------------------------------------------
+FAZ 2: VERİTABANI VE VERİ MODELİ TASARIMI
+--------------------------------------------------------------------------------
+[ ] 2.1. Kullanıcılar (Users): id, kullanıcı adı, şifre hash, rol (dokkaebi/incarnation), avatar, coin/xp
+[ ] 2.2. Kanallar (Channels): id, kanal adı, açıklama, katılım kodu, oluşturan dokkaebi_id
+[ ] 2.3. Kanal Üyelikleri (ChannelMembers): channel_id, user_id, katılma tarihi
+[ ] 2.4. Konular ve Kazanımlar (Topics & LearningOutcomes):
+        - Her konunun kanala bağlı olması ve alt kazanımlara ayrılması
+[ ] 2.5. Kaynaklar (Sources):
+        - Öğretmenin eklediği kaynak metinleri veya yüklediği dosyalar (PDF/TXT/DOCX)
+[ ] 2.6. Sorular (Questions):
+        - topic_id, outcome_id, soru metni, şıklar (çoktan seçmeli), doğru yanıt
+        - Hata açıklaması / öğretici geri bildirim ve ipucu alanı
+        - Soru türü etiketi (Tanım / Örnek Sınıflandırma / Senaryo Yorumlama)
+        - Zorluk seviyesi
+        - Durum: 'draft' (taslak/YZ üretimi) | 'approved' (onaylı) | 'rejected' (reddedildi)
+        - KRİTİK KURAL: Öğrenci API'leri yalnızca status='approved' olan soruları döndürmeli!
+[ ] 2.7. Öğrenci Denemeleri ve İlerleme Kaydı (Attempts & Progress):
+        - user_id, question_id, outcome_id, verilen yanıt, doğru/yanlış bilgisi, süre, tarih
+        - Aynı soruyu tekrar çözme ile farklı bir soruyu ilk kez doğru çözme bilgisinin ayrılması
+        - Kazanım bazlı ustalık (mastery) durumu ve yeniden girişte ilerlemenin korunması
+[ ] 2.8. Hikayeler / Bonuslu Rozetler (Stories & UserStories):
+        - Hikaye adı, ORV derecesi (Tarihi / Efsanevi / Mitolojik vb.), kazanma koşulu
+        - Bonus türü ve etkisi (örn. ekstra coin, ipucu indirimi, yanlış sonrası koruma kalkanı, ekip bonusu)
+        - Kullanıcının aktif/kuşandığı hikayeler
+[ ] 2.9. Ekipler (Teams / Nebulas) ve Ekip Üyeleri:
+        - channel_id, ekip adı, lider, üyeler, ortak ekip görevleri/puanı
+[ ] 2.10. Kapışmalar (Matches / Duels):
+        - Tür (1v1 Bireysel / Ekip vs Ekip), katılımcılar, onaylı soru seti, skorlar, durum
+
+--------------------------------------------------------------------------------
+FAZ 3: DOKKAEBİ PANELİ (ÖĞRETMEN ALANI) VE YZ SORU ÜRETME
+--------------------------------------------------------------------------------
+[ ] 3.1. Kanal Yönetimi:
+        - Yeni kanal (sınıf) oluşturma, katılım kodu üretme, öğrencileri görüntüleme
+[ ] 3.2. Kapsam ve Kaynak Yönetimi:
+        - Konu ve kazanım ekleme, düzenleme, kapsamı güncelleme
+        - Kaynak metni yapıştırma veya dosya (PDF/TXT/DOCX) yükleyip metin çıkarma
+[ ] 3.3. YZ Destekli Soru Üretme Modülü (Ürünün içinde çalışan canlı işlev):
+        - Seçilen konu, kazanım ve eklenen kaynak metne dayalı soru üretme
+        - Prompt tasarımı: Sadece tanım değil, örnek sınıflandırma ve senaryo yorumlama soruları üretmesi
+        - Her soru için: Soru metni, şıklar, doğru yanıt, açıklayıcı geri bildirim, ipucu ve ilgili kazanım eşleştirmesi
+        - Kapsam dışı soru üretilmesini engelleyen sistem talimatları ve doğrulama
+[ ] 3.4. Soru Onay Kuyruğu (İnceleme / Düzenleme / Reddetme / Onaylama):
+        - YZ tarafından üretilen taslak soruları listeleme
+        - Soruyu düzenleyip onaylama, doğrudan onaylama veya reddetme
+        - Manuel soru ekleme desteği
+        - Onaysız hiçbir sorunun öğrenciye veya kapışmalara gitmediğinin garanti altına alınması
+[ ] 3.5. Dokkaebi Rapor ve Analitik Ekranı (Öğretmen Raporu):
+        - Kanal (sınıf) genelinde en çok zorlanılan konu ve kazanımlar (ısı haritası / grafik)
+        - Öğrenci (Cisimleşen) bazlı kazanım hâkimiyeti, deneme sayısı ve hata analizi
+        - Anlaşılır ve pedagojik karar almaya yardımcı özet görünüm
+
+--------------------------------------------------------------------------------
+FAZ 4: ADAPTİF ALIŞTIRMA MOTORU VE YÖNLENDİRME KURALLARI
+--------------------------------------------------------------------------------
+(Not: Raporda adaptif yönlendirme ile oyunlaştırma ayrı ayrı açıklanmalıdır.)
+
+[ ] 4.1. Öğrenciye Göre Soru Seçme Algoritmasının Kodlanması:
+        - Öğrencinin henüz ustalaşmadığı veya hata yaptığı kazanımlara öncelik verilmesi
+        - Yanlış yapılan kazanım için AYNI soruyu hemen tekrar göstermek yerine FARKLI bir onaylı soru önerilmesi
+        - Aynı soruyu tekrar çözüp doğru yapmanın "ezber/hatırlama", farklı soruda doğru yapmanın "kazanım başarısı" olarak ayrı puanlanması
+[ ] 4.2. Kazanım Hâkimiyeti (Mastery) Kuralının Tanımlanması:
+        - Tek bir doğru yanıtın konuya hâkimiyet sayılmaması
+        - Örnek Kural: Bir kazanımda hâkimiyet için en az N (örn. 2 veya 3) FARKLI onaylı soruda doğru yanıt + belirli başarı oranı şartı
+        - Hata yapıldığında kazanım durumunun "pekiştirme gerekli" olarak işaretlenmesi
+[ ] 4.3. Açıklayıcı Geri Bildirim ve İpucu Sistemi:
+        - Yanlış yanıtta yalnızca "Yanlış!" yazmak yerine kavramı açıklayan geri bildirim veya ipucu gösterilmesi
+        - Doğru yanıtta da kısa pekiştirici açıklama sunulması
+[ ] 4.4. Kalıcı İlerleme (Persistence):
+        - Her soru yanıtlandığında anlık kayıt; çıkış yapıp yeniden girildiğinde kalınan yerden devam edilmesi
+
+--------------------------------------------------------------------------------
+FAZ 5: CİSİMLEŞEN PANELİ (ÖĞRENCİ ALANI) VE ORV GÖRSEL TASARIMI
+--------------------------------------------------------------------------------
+[ ] 5.1. ORV / Yıldız Akışı UI Tasarım Sistemi:
+        - Koyu uzay/gece arka planı, neon mavi/cyan holografik sistem pencereleri
+        - "[Sistem Bildirimi]", "[Ana Senaryo #1]", "[Yeni Hikaye Kazanıldı!]" tarzı arayüz bileşenleri
+        - Mobil, tablet ve masaüstü ekranlara uyumlu (responsive) tasarım
+[ ] 5.2. Kanal Ekranı:
+        - Davet kodu ile kanala (sınıfa) katılma, kayıtlı kanallar arasında geçiş
+[ ] 5.3. Senaryo ve Alıştırma Ekranı:
+        - Konuların (Senaryoların) ve kazanım ilerleme çubuklarının görselleştirilmesi
+        - Soru çözme ekranı, ipucu açma, detaylı hata açıklaması ve sıradaki önerilen soruya akış
+[ ] 5.4. Cisimleşen Profili ve Gelişim Ekranı:
+        - Kişisel kazanım durumu (Güçlü olunan ve geliştirilmesi gereken kazanımlar)
+        - Jeton (Coin), XP, seviye ve kazanılan Hikayeler vitrini
+
+--------------------------------------------------------------------------------
+FAZ 6: OYUNLAŞTIRMA MEKANİĞİ VE PEDAGOJİK DENGE
+--------------------------------------------------------------------------------
+[ ] 6.1. Oyuncu Tipi Modeli Belirleme ve Tasarım Eşleştirmesi:
+        - Derste işlenen bir modelin seçilmesi (örn. Marczewski Hexad veya Bartle)
+        - Kullanıcıları sabit etiketlere hapsetmeden farklı eğilimleri destekleme:
+          * Başarı / Ustalaşma (Achiever): Kazanım hâkimiyeti, Hikaye toplama, senaryo tamamlama
+          * Sosyal / Yardımlaşma (Socialiser / Philanthropist): Ekip (Nebula) kurma, ortak ekip görevleri
+          * Rekabet / Meydan Okuma (Player / Killer): İsteğe bağlı 1v1 ve ekip kapışmaları
+          * Keşif / Özerklik (Free Spirit): Alt senaryolar, farklı hikaye kombinasyonları (loadout)
+[ ] 6.2. Hikayeler (Bonuslu Rozet Sistemi) Geliştirilmesi:
+        - Kazanım ve davranış odaklı Hikayeler tanımlanması:
+          * Örn: "Yılmaz Cisimleşen" (Yanlış yaptıktan sonra yeni soruda başarı -> İpucu maliyeti %50 indirimli)
+          * Örn: "Senaryo Çözümleyici" (Senaryo yorumlama sorularında seri -> +%15 Jeton bonusu)
+          * Örn: "Yıldız Akışı Birliği" (Ekiple ortak hedef tamamlama -> Ekip görevlerinde bonus XP)
+          * Örn: "İlk Kıvılcım" (İlk kazanım ustalığı -> Yeni alt senaryo kilidi)
+        - Hikaye kuşanma (aktif bonus seçimi) ve bonusların alıştırma/kapışma akışına etki etmesi
+[ ] 6.3. Ekip Oluşturma (Nebula / Parti) Sistemi:
+        - Kanal içinde ekip kurma, davet/katılma, ekip profili
+        - Ekip üyelerinin toplam kazanım/alıştırma katkısıyla açılan ortak ekip senaryoları
+[ ] 6.4. Kapışma (Düello & Ekip Savaşı) Sistemi:
+        - Yalnızca öğretmenin onayladığı soru havuzundan çekilen sorularla 1v1 veya Ekip vs Ekip kapışma
+        - Eşzamanlı (canlı) veya asenkron (sıra tabanlı) kapışma desteği
+        - Kapışma sonunda da yanlış yapılan soruların açıklayıcı geri bildirimlerinin gösterilmesi
+[ ] 6.5. Oyunlaştırma Risklerine Karşı Pedagojik Önlemler:
+        - Aşırı rekabet riski: Kapışmalar isteğe bağlı olacak; ana ilerleme bireysel öğrenmeye dayanacak
+        - Dışlanma riski: Sadece genel liderlik tablosu yerine kişisel gelişim takibi ve işbirlikçi ekip hedefleri sunulacak
+        - Yalnızca ödül için katılım / rastgele tıklama riski: Rastgele hızlı yanıtlamayı engelleyen yapı, hikaye bonuslarının öğrenme ve yeniden deneme çabasına bağlanması
+        - Yanlış yanıt yönetimi: Yanlışta ağır ceza/puan silme yok; öğrenme geri bildirimi ve yeniden deneme teşviki var
+
+--------------------------------------------------------------------------------
+FAZ 7: ÇOKLU PLATFORM PAKETLEME VE YAYINLAMA
+--------------------------------------------------------------------------------
+[ ] 7.1. Web Uygulaması:
+        - Canlı erişim bağlantısı veya kolay lokal kurulum paketi hazırlanması
+[ ] 7.2. Masaüstü Uygulaması (Desktop App):
+        - Tauri / Electron (veya Flutter Desktop) ile paketleme ve çalıştırma testi (Linux/Windows)
+[ ] 7.3. Android Uygulaması (Android App):
+        - Capacitor (veya Flutter Android) ile APK derleme ve cihaz/emülatör testi
+[ ] 7.4. Tüm platformların aynı backend ve veritabanı ile senkronize çalışmasının doğrulanması
+
+--------------------------------------------------------------------------------
+FAZ 8: BAŞLANGIÇ İÇERİĞİ, TESTLER VE KULLANICI DENEMESİ
+--------------------------------------------------------------------------------
+[ ] 8.1. Başlangıç Kapsamının Hazırlanması:
+        - Öğretim elemanının belirleyeceği en az 3 BOY konusu
+        - Her konu için en az 5 ONAYLI soru (toplam en az 15 onaylı soru)
+        - Soruların tanım, örnek sınıflandırma ve senaryo yorumlama türlerini kapsaması
+        - Tüm soru ve açıklamaların kavramsal doğruluğunun grupça kontrol edilmesi
+[ ] 8.2. Teknik ve İşlevsel Testler:
+        - Hatalı YZ sorusunun reddedilmesi testi
+        - Kapsam dışı sorunun engellenmesi testi
+        - Onaysız sorunun öğrenciye kesinlikle görünmemesi testi
+        - Çıkış yapıp yeniden girişte ilerlemenin korunması testi
+        - Aynı soru vs farklı soru mastery ayrımı testi
+        - Hikaye bonuslarının, ekip ve kapışma akışlarının testi
+[ ] 8.3. Kullanıcı Denemesi (Kullanılabilirlik Testi):
+        - Grup dışından EN AZ 3 kişi ile test hesapları kullanarak deneme yapılması
+        - Dokkaebi rolü senaryosu: Kapsam belirleme, kaynak ekleme, YZ soru üretme, inceleme/reddetme/onaylama, rapor görme
+        - Cisimleşen rolü senaryosu: Kanala katılma, alıştırma çözme, yanlış yanıt & geri bildirim, yeni soru, hikaye/ekip/kapışma, yeniden girişte ilerleme kontrolü
+        - Alınan geri bildirimlerin, sorunların ve yapılan iyileştirmelerin ÖNCE-SONRA kaydının tutulması
+
+--------------------------------------------------------------------------------
+FAZ 9: TESLİM EDİLECEKLER VE AKADEMİK DOKÜMANTASYON
+--------------------------------------------------------------------------------
+[ ] 9.1. Çalışan Uygulama:
+        - Web bağlantısı + Desktop/Android paketleri (veya kolay çalıştırma paketi)
+        - Hazır Dokkaebi (öğretmen) ve Cisimleşen (öğrenci) test hesapları
+[ ] 9.2. Kaynak Dosyalar:
+        - Temiz, düzenlenebilir kaynak kod, bağımlılık dosyaları, veritabanı şeması/seed verisi
+        - GİZLİ ANAHTARLARIN (API key vb.) temizlendiğinin son kontrolü
+[ ] 9.3. Kurulum ve Kullanım Rehberi:
+        - Adım adım kurulum ve çalıştırma (Web, Desktop, Android, Backend)
+        - Öğretmen (Dokkaebi) ve Öğrenci (Cisimleşen) kullanım kılavuzu
+        - YZ API bağlantı ayarları, model gereksinimleri ve varsa kullanım maliyetleri
+        - Ders kapsamında yeniden kullanım ve sürdürme koşulları
+[ ] 9.4. Proje Raporu (En fazla 5 sayfa; kaynakça ve ekler hariç):
+        - Sistem işleyişi ve mimari (teknoloji seçiminin devir/çalıştırmaya etkisi)
+        - Adaptif soru seçme ve ilerleme kuralları (oyunlaştırmadan ayrı olarak)
+        - Oyunlaştırma tasarımı gerekçeleri, seçilen oyuncu tipi modeli, yanlış/yeniden deneme entegrasyonu, riskler ve önlemler
+        - YZ geliştirme araçları kullanımı + 2 somut örnekte YZ önerisini kabul/düzeltme/reddetme gerekçesi
+        - Veri gizliliği / YZ servisine veri akışı açıklaması
+        - Kullanıcı denemesi sonuçları, önce-sonra düzeltmeleri ve bilinen sınırlılıklar
+[ ] 9.5. Grup Katkı Çizelgesi:
+        - Her üyenin sorumlulukları ve yaptığı işler (dosya/commit/çalışma kanıtlarıyla)
+[ ] 9.6. Bireysel Açıklamalar:
+        - Her grup üyesinden en fazla 1 sayfa: Kendi katkısı, çözdüğü bir sorun ve bir pedagojik kararın gerekçesi
+
+--------------------------------------------------------------------------------
+EK: AKLA GELEN YENİ FİKİRLER VE SONRAKİ EKLENTİLER (KİŞİSEL NOTLAR)
+--------------------------------------------------------------------------------
+- [ ] (Buraya yeni fikirlerini ekleyebilirsin — örn. Takımyıldız Sponsorlukları,
+      Gizli Senaryolar, Dokkaebi Çantası/Mağaza, Canlı Yayın/Kanal Puanı vb.)

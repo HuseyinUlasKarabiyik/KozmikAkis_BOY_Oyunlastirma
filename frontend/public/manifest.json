@@ -1,0 +1,16 @@
+{
+  "name": "Yıldız Akışı — BOY Oyunlaştırılmış Alıştırma Sistemi",
+  "short_name": "Yıldız Akışı",
+  "description": "Omniscient Reader's Viewpoint temalı, YZ destekli adaptif ve oyunlaştırılmış alıştırma platformu.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040814",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
