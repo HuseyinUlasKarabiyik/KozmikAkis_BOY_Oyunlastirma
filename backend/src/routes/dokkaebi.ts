@@ -892,4 +892,123 @@ router.post('/submissions/:submissionId/review', (req: AuthRequest, res) => {
   });
 });
 
+// --- GÜVENLİ YZ API AYARLARI (YALNIZCA ÖĞRETMEN / AKIŞ MUHAFIZI) ---
+// Not: API anahtarları yalnızca backend/.env içinde tutulur; öğrencilere asla açılmaz.
+function maskKey(k?: string): string {
+  const s = (k || '').trim();
+  if (!s) return '';
+  if (s.length <= 8) return '****';
+  return `${s.slice(0, 4)}...${s.slice(-4)}`;
+}
+
+function upsertEnvFile(updates: Record<string, string>): void {
+  const envPath = path.resolve(process.cwd(), '.env');
+  let lines: string[] = [];
+  if (fs.existsSync(envPath)) {
+    lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  }
+  for (const [key, val] of Object.entries(updates)) {
+    const idx = lines.findIndex((l) => l.startsWith(`${key}=`));
+    const line = `${key}=${val}`;
+    if (idx >= 0) lines[idx] = line;
+    else lines.push(line);
+  }
+  fs.writeFileSync(envPath, lines.filter((l, i, arr) => i < arr.length - 1 || l !== '').join('\n') + '\n', 'utf8');
+}
+
+router.get('/ai-settings', (_req: AuthRequest, res) => {
+  const provider = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY?.trim());
+  const activeMode =
+    provider === 'gemini' && hasGemini
+      ? 'live-gemini'
+      : provider === 'openai' && hasOpenAI
+      ? 'live-openai'
+      : 'local-demo';
+
+  res.json({
+    ai_provider: provider,
+    active_mode: activeMode,
+    has_gemini_key: hasGemini,
+    gemini_key_masked: maskKey(process.env.GEMINI_API_KEY),
+    gemini_model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    has_openai_key: hasOpenAI,
+    openai_key_masked: maskKey(process.env.OPENAI_API_KEY),
+    openai_base_url: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+    openai_model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+  });
+});
+
+const AiSettingsSchema = z.object({
+  ai_provider: z.enum(['gemini', 'openai', 'demo']),
+  gemini_api_key: z.string().optional(),
+  gemini_model: z.string().min(2).max(80).optional(),
+  openai_api_key: z.string().optional(),
+  openai_base_url: z.string().max(200).optional(),
+  openai_model: z.string().min(2).max(80).optional(),
+  clear_gemini_key: z.boolean().optional(),
+  clear_openai_key: z.boolean().optional(),
+});
+
+router.post('/ai-settings', (req: AuthRequest, res) => {
+  const parsed = AiSettingsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Geçersiz YZ ayar bilgileri.' });
+    return;
+  }
+
+  const d = parsed.data;
+  const envUpdates: Record<string, string> = {
+    AI_PROVIDER: d.ai_provider,
+  };
+  process.env.AI_PROVIDER = d.ai_provider;
+
+  if (d.clear_gemini_key) {
+    process.env.GEMINI_API_KEY = '';
+    envUpdates.GEMINI_API_KEY = '';
+  } else if (d.gemini_api_key && d.gemini_api_key.trim()) {
+    process.env.GEMINI_API_KEY = d.gemini_api_key.trim();
+    envUpdates.GEMINI_API_KEY = d.gemini_api_key.trim();
+  }
+  if (d.gemini_model && d.gemini_model.trim()) {
+    process.env.GEMINI_MODEL = d.gemini_model.trim();
+    envUpdates.GEMINI_MODEL = d.gemini_model.trim();
+  }
+
+  if (d.clear_openai_key) {
+    process.env.OPENAI_API_KEY = '';
+    envUpdates.OPENAI_API_KEY = '';
+  } else if (d.openai_api_key && d.openai_api_key.trim()) {
+    process.env.OPENAI_API_KEY = d.openai_api_key.trim();
+    envUpdates.OPENAI_API_KEY = d.openai_api_key.trim();
+  }
+  if (d.openai_base_url && d.openai_base_url.trim()) {
+    process.env.OPENAI_BASE_URL = d.openai_base_url.trim();
+    envUpdates.OPENAI_BASE_URL = d.openai_base_url.trim();
+  }
+  if (d.openai_model && d.openai_model.trim()) {
+    process.env.OPENAI_MODEL = d.openai_model.trim();
+    envUpdates.OPENAI_MODEL = d.openai_model.trim();
+  }
+
+  // Yalnızca test dışı çalışmada backend/.env dosyasına kalıcı yaz
+  if (!process.env.DB_PATH?.includes('star_stream_test_')) {
+    try {
+      upsertEnvFile(envUpdates);
+    } catch {
+      /* read-only ortamda bellekte çalışmaya devam et */
+    }
+  }
+
+  res.json({
+    message: 'YZ API ayarları kaydedildi ve anında etkinleştirildi (yeniden başlatma gerekmez).',
+    ai_provider: process.env.AI_PROVIDER,
+    has_gemini_key: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    gemini_key_masked: maskKey(process.env.GEMINI_API_KEY),
+    has_openai_key: Boolean(process.env.OPENAI_API_KEY?.trim()),
+    openai_key_masked: maskKey(process.env.OPENAI_API_KEY),
+  });
+});
+
 export default router;

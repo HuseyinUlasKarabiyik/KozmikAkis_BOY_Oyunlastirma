@@ -15,6 +15,7 @@ import {
   FolderOpen,
   Star,
   Download,
+  KeyRound,
 } from 'lucide-react';
 import { apiFetch, getApiBaseUrl, getToken } from '../api';
 import type {
@@ -125,6 +126,19 @@ export function DokkaebiDashboard({ user, notify }: Props) {
   const [generating, setGenerating] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
 
+  // YZ API Ayarları (Öğretmen Panelinden Güvenli Giriş)
+  const [showAiConfig, setShowAiConfig] = useState(false);
+  const [aiProvider, setAiProvider] = useState<'gemini' | 'openai' | 'demo'>('gemini');
+  const [aiActiveMode, setAiActiveMode] = useState('local-demo');
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [geminiKeyMasked, setGeminiKeyMasked] = useState('');
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
+  const [openaiKeyInput, setOpenaiKeyInput] = useState('');
+  const [openaiKeyMasked, setOpenaiKeyMasked] = useState('');
+  const [openaiBaseUrl, setOpenaiBaseUrl] = useState('https://api.openai.com/v1');
+  const [openaiModel, setOpenaiModel] = useState('gpt-4o-mini');
+  const [savingAiConfig, setSavingAiConfig] = useState(false);
+
   // Review Queue & Editing
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'approved' | 'rejected'>('draft');
   const [editingQ, setEditingQ] = useState<QuestionItem | null>(null);
@@ -175,9 +189,33 @@ export function DokkaebiDashboard({ user, notify }: Props) {
     }
   }, [notify]);
 
+  const loadAiSettings = useCallback(async () => {
+    try {
+      const s = await apiFetch<{
+        ai_provider: 'gemini' | 'openai' | 'demo';
+        active_mode: string;
+        gemini_key_masked: string;
+        gemini_model: string;
+        openai_key_masked: string;
+        openai_base_url: string;
+        openai_model: string;
+      }>('/api/dokkaebi/ai-settings');
+      setAiProvider(s.ai_provider);
+      setAiActiveMode(s.active_mode);
+      setGeminiKeyMasked(s.gemini_key_masked);
+      setGeminiModel(s.gemini_model);
+      setOpenaiKeyMasked(s.openai_key_masked);
+      setOpenaiBaseUrl(s.openai_base_url);
+      setOpenaiModel(s.openai_model);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     loadChannels();
-  }, [loadChannels]);
+    loadAiSettings();
+  }, [loadChannels, loadAiSettings]);
 
   useEffect(() => {
     if (selectedChannelId) {
@@ -410,6 +448,33 @@ export function DokkaebiDashboard({ user, notify }: Props) {
     } finally {
       setUploadingFile(false);
       e.target.value = '';
+    }
+  }
+
+  async function handleSaveAiSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingAiConfig(true);
+    try {
+      const res = await apiFetch<{ message: string }>('/api/dokkaebi/ai-settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          ai_provider: aiProvider,
+          gemini_api_key: geminiKeyInput || undefined,
+          gemini_model: geminiModel,
+          openai_api_key: openaiKeyInput || undefined,
+          openai_base_url: openaiBaseUrl,
+          openai_model: openaiModel,
+        }),
+      });
+      setGeminiKeyInput('');
+      setOpenaiKeyInput('');
+      await loadAiSettings();
+      notify('YZ API Güncellendi', res.message, 'gold');
+      setShowAiConfig(false);
+    } catch (err) {
+      notify('Hata', err instanceof Error ? err.message : 'YZ ayarları kaydedilemedi.', 'error');
+    } finally {
+      setSavingAiConfig(false);
     }
   }
 
@@ -943,9 +1008,124 @@ export function DokkaebiDashboard({ user, notify }: Props) {
         </div>
       )}
 
-      {/* SEKME 2: YZ SORU ÜRETİCİ */}
+      {/* SEKME 2: YZ SORU ÜRETİCİ & GÜVENLİ API AYARLARI */}
       {tab === 'ai' && (
-        <div className="orv-window rounded-2xl p-6 max-w-3xl">
+        <div className="space-y-4 max-w-3xl">
+          {/* Güvenli YZ API Ayarları Kutusu */}
+          <div className="orv-window-gold rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs">
+                <KeyRound className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="font-bold text-amber-200">
+                  Aktif YZ Motoru:{' '}
+                  {aiActiveMode === 'live-gemini'
+                    ? `Canlı Google Gemini (${geminiModel})`
+                    : aiActiveMode === 'live-openai'
+                    ? `Canlı OpenAI (${openaiModel})`
+                    : 'Yerel Demo Üretici (Henüz API Anahtarı Girilmedi)'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiConfig((v) => !v)}
+                className="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-amber-500/20 border border-amber-400/40 text-xs font-semibold text-amber-200 cursor-pointer"
+              >
+                {showAiConfig ? 'Ayarları Gizle' : 'API Anahtarı Gir / Değiştir'}
+              </button>
+            </div>
+
+            {showAiConfig && (
+              <form onSubmit={handleSaveAiSettings} className="pt-3 border-t border-amber-400/20 space-y-3">
+                <p className="text-[11px] text-amber-100/80">
+                  Güvenlik: Girdiğiniz API anahtarı yalnızca sunucudaki gizli <code>backend/.env</code> dosyasına kaydedilir;
+                  öğrencilere veya tarayıcıya asla gönderilmez.
+                </p>
+                <div>
+                  <label className="block text-xs text-amber-200 mb-1">YZ Sağlayıcısı</label>
+                  <select
+                    value={aiProvider}
+                    onChange={(e) => setAiProvider(e.target.value as 'gemini' | 'openai' | 'demo')}
+                    className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    <option value="gemini">Google Gemini API (Önerilen — Ücretsiz Kota)</option>
+                    <option value="openai">OpenAI / Uyumlu API</option>
+                    <option value="demo">Yerel Demo Üretici (API Anahtarsız)</option>
+                  </select>
+                </div>
+
+                {aiProvider === 'gemini' && (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-amber-200 mb-1">
+                        Gemini API Anahtarı {geminiKeyMasked && <span className="text-emerald-300">(Kayıtlı: {geminiKeyMasked})</span>}
+                      </label>
+                      <input
+                        type="password"
+                        value={geminiKeyInput}
+                        onChange={(e) => setGeminiKeyInput(e.target.value)}
+                        placeholder="AIzaSy... (Yeni anahtar girin)"
+                        className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-amber-200 mb-1">Gemini Modeli</label>
+                      <input
+                        value={geminiModel}
+                        onChange={(e) => setGeminiModel(e.target.value)}
+                        placeholder="gemini-2.5-flash"
+                        className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {aiProvider === 'openai' && (
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs text-amber-200 mb-1">
+                        OpenAI API Anahtarı {openaiKeyMasked && <span className="text-emerald-300">({openaiKeyMasked})</span>}
+                      </label>
+                      <input
+                        type="password"
+                        value={openaiKeyInput}
+                        onChange={(e) => setOpenaiKeyInput(e.target.value)}
+                        placeholder="sk-..."
+                        className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-amber-200 mb-1">Base URL</label>
+                      <input
+                        value={openaiBaseUrl}
+                        onChange={(e) => setOpenaiBaseUrl(e.target.value)}
+                        className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-amber-200 mb-1">Model</label>
+                      <input
+                        value={openaiModel}
+                        onChange={(e) => setOpenaiModel(e.target.value)}
+                        className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingAiConfig}
+                    className="px-4 py-2 rounded-xl orv-btn-gold text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {savingAiConfig ? 'Kaydediliyor...' : 'Kaydet ve Anında Etkinleştir'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <div className="orv-window rounded-2xl p-6">
           <div className="flex items-center gap-2 mb-1">
             <Sparkles className="w-5 h-5 text-amber-400" />
             <h2 className="text-lg font-bold text-white">YZ Destekli Soru Üretici</h2>
@@ -1074,6 +1254,7 @@ export function DokkaebiDashboard({ user, notify }: Props) {
               {generating ? 'YZ Taslak Sorular Üretiliyor...' : 'YZ ile Taslak Soru Üret'}
             </button>
           </form>
+          </div>
         </div>
       )}
 

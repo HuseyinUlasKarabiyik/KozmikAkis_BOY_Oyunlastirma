@@ -131,7 +131,16 @@ Desteklenen 4 Soru Formatı:
 
 4. YAPAY ZEKÂ (YZ) BAĞLANTI AYARLARI VE MALİYET BİLGİSİ
 --------------------------------------------------------------------------------
-Backend üç farklı YZ çalışma modunu destekler (backend/.env içinden yönetilir):
+ÖĞRETMEN PANELİNDEN KOLAY KURULUM (ÖNERİLEN):
+  Akış Muhafızı (Öğretmen) hesabıyla giriş yaptıktan sonra:
+  1) "YZ Soru Üretici" sekmesine girin.
+  2) Üstteki "API Anahtarı Gir / Değiştir" butonuna tıklayın.
+  3) Sağlayıcıyı (Google Gemini / OpenAI / Demo) seçip API anahtarınızı
+     yapıştırın ve "Kaydet ve Anında Etkinleştir" butonuna basın.
+  -> Sunucuyu yeniden başlatmanıza gerek kalmadan anahtar güvenli biçimde
+     backend/.env dosyasına yazılır ve anında aktif olur.
+
+MANUEL KURULUM (İsteğe Bağlı — backend/.env içinden):
 
   A) Google Gemini API (Önerilen — Ücretsiz Kota Mevcuttur)
      AI_PROVIDER=gemini
