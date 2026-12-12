@@ -30,6 +30,7 @@ import type {
   User,
 } from '../types';
 import { ClassroomMaterials } from './ClassroomMaterials';
+import { WebGamesHub } from './WebGamesHub';
 
 interface Props {
   user: User;
@@ -1462,6 +1463,14 @@ export function DokkaebiDashboard({ user, notify }: Props) {
       {/* SEKME: ETKİNLİK, SPONSOR TÖRENİ & ÖZEL TAKIMYILDIZI OLUŞTURUCU */}
       {tab === 'sponsor' && selectedChannelId && (
         <div className="space-y-6">
+          {/* BÖLÜM 0: ETKİLEŞİMLİ WEB ETKİNLİK OYUNLARI (YZ / ZIP / JSON) */}
+          <WebGamesHub
+            channelId={selectedChannelId}
+            user={user}
+            topics={topics}
+            notify={notify}
+          />
+
           {/* BÖLÜM 1: YZ & MANUEL ETKİNLİK / SPONSOR TÖRENİ */}
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <div className="orv-window-gold rounded-2xl p-5 space-y-3.5">

@@ -480,3 +480,134 @@ KURALLAR:
     },
   };
 }
+
+const AiWebGameSchema = z.object({
+  title: z.string().min(3).max(120),
+  description: z.string().min(5).max(400),
+  html_content: z.string().min(80),
+});
+
+function buildDemoPlayableHtmlGame(theme: string, topicTitle?: string): string {
+  const safeTitle = (topicTitle ? `${topicTitle} — ${theme}` : theme).replace(/[<>&"]/g, '').slice(0, 70);
+  return `<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${safeTitle}</title>
+<style>
+  body { margin:0; font-family: system-ui, sans-serif; background:#040a18; color:#e2e8f0; padding:18px; }
+  .box { max-width:680px; margin:0 auto; background:#0b1730; border:1px solid #38bdf8; border-radius:14px; padding:18px; }
+  h1 { font-size:18px; color:#7dd3fc; margin:0 0 6px; }
+  p { font-size:13px; color:#cbd5e1; margin:0 0 14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button.card { text-align:left; padding:12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#f8fafc; cursor:pointer; font-size:13px; transition:.15s; }
+  button.card:hover:not(:disabled) { border-color:#38bdf8; }
+  button.card.selected { border-color:#fde047; background:#1e293b; }
+  button.card.matched { border-color:#34d399; background:#064e3b; color:#d1fae5; cursor:default; }
+  .status { margin-top:14px; font-size:13px; font-weight:700; color:#fde047; min-height:20px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>[ ETKİNLİK OYUNU ] ${safeTitle}</h1>
+  <p>Soldaki kavramı seçip sağdaki doğru açıklamayla eşleştirin. Tüm eşleşmeler bitince puanınız sisteme otomatik işlenir!</p>
+  <div class="grid">
+    <div id="leftCol" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div id="rightCol" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+</div>
+<script>
+const pairs = [
+  { id: 1, left: "Ayrıştırma", right: "Büyük problemi küçük yönetilebilir parçalara bölme" },
+  { id: 2, left: "Soyutlama", right: "Gereksiz ayrıntıları ayıklayıp temel modeli kurma" },
+  { id: 3, left: "Örüntü Tanıma", right: "Farklı durumlardaki benzerlik ve tekrarları yakalama" },
+  { id: 4, left: "Algoritma", right: "Problemi çözen adım adım kesin yönergeler dizisi" }
+];
+let selLeft = null, matched = 0, mistakes = 0;
+const leftCol = document.getElementById('leftCol');
+const rightCol = document.getElementById('rightCol');
+const statusEl = document.getElementById('status');
+const shuffledRight = [...pairs].sort(() => Math.random() - 0.5);
+
+pairs.forEach(p => {
+  const b = document.createElement('button');
+  b.className = 'card'; b.textContent = p.left; b.dataset.id = p.id;
+  b.onclick = () => {
+    if (b.classList.contains('matched')) return;
+    document.querySelectorAll('#leftCol .card').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected'); selLeft = p.id;
+    statusEl.textContent = p.left + ' seçildi — şimdi sağdan açıklamasını seçin.';
+  };
+  leftCol.appendChild(b);
+});
+
+shuffledRight.forEach(p => {
+  const b = document.createElement('button');
+  b.className = 'card'; b.textContent = p.right; b.dataset.id = p.id;
+  b.onclick = () => {
+    if (b.classList.contains('matched') || !selLeft) return;
+    if (selLeft === p.id) {
+      b.classList.add('matched');
+      document.querySelector('#leftCol .card[data-id="'+selLeft+'"]').classList.add('matched');
+      document.querySelector('#leftCol .card[data-id="'+selLeft+'"]').classList.remove('selected');
+      matched++; selLeft = null;
+      statusEl.textContent = 'Doğru eşleşme! (' + matched + '/' + pairs.length + ')';
+      if (matched === pairs.length) {
+        const score = Math.max(40, 100 - mistakes * 10);
+        statusEl.textContent = 'Tebrikler! Oyunu tamamladınız. Skor: ' + score + '/100';
+        window.parent.postMessage({ type: 'KOZMIK_GAME_COMPLETE', score, maxScore: 100 }, '*');
+      }
+    } else {
+      mistakes++;
+      statusEl.textContent = 'Bu eşleşme uymadı, tekrar deneyin!';
+    }
+  };
+  rightCol.appendChild(b);
+});
+</script>
+</body>
+</html>`;
+}
+
+export async function generateWebGameWithAI(input: {
+  promptText: string;
+  topicTitle?: string;
+  aiConfig?: TeacherAiConfig;
+}) {
+  const prompt = `Sen eğitsel etkileşimli HTML5 mini oyunlar tasarlayan bir yapay zekâ geliştiricisisin.
+Öğretmenin isteği: "${input.promptText}"
+İlgili ders konusu: "${input.topicTitle || 'Bilişim Eğitimi'}"
+
+KURALLAR:
+1. Tek dosyada çalışan, harici CDN/internet bağımlılığı OLMAYAN, tamamen kendi içinde çalışan (inline CSS + inline JS) etkileşimli ve eğlenceli bir HTML5 web etkinlik oyunu üret (ör. kart eşleştirme, sıralama, hızlı doğru/yanlış, mini bulmaca vb.).
+2. Koyu kozmik mavi (#040a18 zemin, #38bdf8 vurgular, okunaklı beyaz metin) ve klavye/ekran okuyucu dostu (button, aria-live) olsun.
+3. Öğrenci oyunu bitirdiğinde mutlaka şu satırı çalıştır:
+   window.parent.postMessage({ type: 'KOZMIK_GAME_COMPLETE', score: KAZANILAN_PUAN, maxScore: 100 }, '*');
+4. SADECE geçerli JSON döndür:
+{
+  "title": "Oyun Başlığı",
+  "description": "Öğrenciler için kısa oynanış açıklaması",
+  "html_content": "<!doctype html><html lang='tr'>...</html>"
+}`;
+
+  const raw = await callRawJsonAi(prompt, input.aiConfig);
+  if (raw) {
+    return {
+      provider: raw.provider,
+      mode: raw.mode,
+      game: AiWebGameSchema.parse(raw.data),
+    };
+  }
+
+  return {
+    provider: 'local-demo-generator',
+    mode: 'local-demo' as const,
+    game: {
+      title: `${input.topicTitle ? `${input.topicTitle}: ` : ''}${input.promptText.slice(0, 50)} (Eşleştirme Oyunu)`,
+      description: 'Kavramları doğru açıklamalarıyla eşleştirerek puan ve Jeton kazandığınız etkileşimli HTML5 mini etkinlik oyunu.',
+      html_content: buildDemoPlayableHtmlGame(input.promptText, input.topicTitle),
+    },
+  };
+}

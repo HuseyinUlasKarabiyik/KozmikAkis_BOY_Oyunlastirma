@@ -313,7 +313,34 @@ export function initSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS channel_games (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+      topic_id INTEGER REFERENCES topics(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      source_mode TEXT NOT NULL CHECK (source_mode IN ('ai_html', 'zip', 'html_file', 'json_game')),
+      html_content TEXT NOT NULL DEFAULT '',
+      json_config TEXT NOT NULL DEFAULT '',
+      extract_dir TEXT NOT NULL DEFAULT '',
+      entry_file TEXT NOT NULL DEFAULT 'index.html',
+      reward_xp INTEGER NOT NULL DEFAULT 25,
+      reward_coins INTEGER NOT NULL DEFAULT 20,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS game_plays (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL REFERENCES channel_games(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      score INTEGER NOT NULL DEFAULT 0,
+      max_score INTEGER NOT NULL DEFAULT 100,
+      completed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_questions_channel_status ON questions(channel_id, status);
+    CREATE INDEX IF NOT EXISTS idx_channel_games_channel ON channel_games(channel_id);
     CREATE INDEX IF NOT EXISTS idx_materials_channel ON channel_materials(channel_id);
     CREATE INDEX IF NOT EXISTS idx_sponsor_contracts_user ON sponsor_contracts(user_id, channel_id);
     CREATE INDEX IF NOT EXISTS idx_q_submissions_channel ON question_submissions(channel_id, review_status);

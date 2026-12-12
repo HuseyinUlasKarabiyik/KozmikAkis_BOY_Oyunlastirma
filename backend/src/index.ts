@@ -11,6 +11,7 @@ import channelRoutes from './routes/channels';
 import dokkaebiRoutes from './routes/dokkaebi';
 import practiceRoutes from './routes/practice';
 import gamificationRoutes from './routes/gamification';
+import gamesRoutes from './routes/games';
 
 export function createApp() {
   getDb();
@@ -46,6 +47,7 @@ export function createApp() {
   app.use('/api/dokkaebi', dokkaebiRoutes);
   app.use('/api/practice', practiceRoutes);
   app.use('/api/gamification', gamificationRoutes);
+  app.use('/api/games', gamesRoutes);
 
   // Eğer frontend/dist mevcutsa tek sunucu olarak web uygulamasını da servis et
   const distCandidates = [

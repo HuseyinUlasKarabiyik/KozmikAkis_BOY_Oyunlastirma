@@ -18,10 +18,12 @@ import {
   Star,
   FolderOpen,
   Volume2,
+  Gamepad2,
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { speakTurkish } from '../a11y';
 import { ClassroomMaterials } from './ClassroomMaterials';
+import { WebGamesHub } from './WebGamesHub';
 import type {
   ActiveBonuses,
   Channel,
@@ -106,7 +108,7 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [members, setMembers] = useState<ChannelMember[]>([]);
 
-  const [tab, setTab] = useState<'practice' | 'materials' | 'constellations' | 'progress' | 'stories' | 'teams' | 'duels'>('practice');
+  const [tab, setTab] = useState<'practice' | 'games' | 'materials' | 'constellations' | 'progress' | 'stories' | 'teams' | 'duels'>('practice');
 
   // Adaptive Practice State
   const [selectedTopicId, setSelectedTopicId] = useState<number | ''>('');
@@ -703,10 +705,11 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
       <div
         role="tablist"
         aria-label="Yıldız Yolcusu Paneli Sekmeleri"
-        className="grid grid-cols-4 sm:grid-cols-7 gap-2"
+        className="grid grid-cols-4 sm:grid-cols-8 gap-2"
       >
         {[
           { id: 'practice', label: 'Senaryolar', icon: Compass },
+          { id: 'games', label: 'Oyunlar', icon: Gamepad2 },
           { id: 'materials', label: 'Dosyalar', icon: FolderOpen },
           { id: 'constellations', label: 'Takımyıldızları', icon: Star },
           { id: 'progress', label: 'Gelişimim', icon: TrendingUp },
@@ -1163,6 +1166,17 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* SEKME: WEB ETKİNLİK OYUNLARI */}
+      {tab === 'games' && selectedChannelId && (
+        <WebGamesHub
+          channelId={selectedChannelId}
+          user={user}
+          topics={topics}
+          onUserUpdate={onUserUpdate}
+          notify={notify}
+        />
       )}
 
       {/* SEKME: SINIF DOSYALARI (CLASSROOM) */}

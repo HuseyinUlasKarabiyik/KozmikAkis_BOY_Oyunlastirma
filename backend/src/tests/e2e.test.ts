@@ -537,7 +537,66 @@ async function runTests() {
       'Custom teacher constellation must appear in student NLP constellation list'
     );
 
-    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (17/17)');
+    console.log('18) Interactive Web Games (AI HTML5 + ZIP Upload + JSON Game + Play & Reward)...');
+    const aiGameGen = await reqJson(
+      baseUrl,
+      `/api/games/channels/${boyChannel.id}/generate-ai`,
+      {
+        method: 'POST',
+        token: dokkaebiToken,
+        body: { prompt: 'Algoritma adımları eşleştirme oyunu' },
+      }
+    );
+    assert.equal(aiGameGen.status, 200);
+    assert.ok(aiGameGen.data.game.html_content.includes('<html'));
+
+    const createdHtmlGame = await reqJson(
+      baseUrl,
+      `/api/games/channels/${boyChannel.id}/create-html`,
+      {
+        method: 'POST',
+        token: dokkaebiToken,
+        body: {
+          title: aiGameGen.data.game.title,
+          description: aiGameGen.data.game.description,
+          html_content: aiGameGen.data.game.html_content,
+        },
+      }
+    );
+    assert.equal(createdHtmlGame.status, 201);
+    const gId = createdHtmlGame.data.game.id as number;
+
+    const playHtml = await fetch(`${baseUrl}/api/games/${gId}/play`);
+    assert.equal(playHtml.status, 200);
+    assert.ok((await playHtml.text()).includes('KOZMIK_GAME_COMPLETE'));
+
+    // ZIP upload test (create a real in-memory ZIP with index.html!)
+    const AdmZip = (await import('adm-zip')).default;
+    const z = new AdmZip();
+    z.addFile('index.html', Buffer.from('<!doctype html><html><body><h1>ZIP Oyun</h1></body></html>'));
+    const zfd = new FormData();
+    zfd.append('title', 'Test ZIP Oyunu');
+    zfd.append('file', new Blob([new Uint8Array(z.toBuffer())], { type: 'application/zip' }), 'oyun.zip');
+    const zipUp = await fetch(`${baseUrl}/api/games/channels/${boyChannel.id}/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${dokkaebiToken}` },
+      body: zfd,
+    });
+    assert.equal(zipUp.status, 201);
+    const zipGame = (await zipUp.json()) as any;
+    const zipPlay = await fetch(`${baseUrl}/api/games/${zipGame.game.id}/files/${zipGame.game.entry_file}`);
+    assert.equal(zipPlay.status, 200);
+    assert.ok((await zipPlay.text()).includes('ZIP Oyun'));
+
+    const completeGame = await reqJson(baseUrl, `/api/games/${gId}/complete`, {
+      method: 'POST',
+      token: dokjaToken,
+      body: { score: 90, max_score: 100 },
+    });
+    assert.equal(completeGame.status, 200);
+    assert.ok(completeGame.data.rewards.xp_earned >= 20);
+
+    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (18/18)');
   } finally {
     server.close();
     closeDb();
