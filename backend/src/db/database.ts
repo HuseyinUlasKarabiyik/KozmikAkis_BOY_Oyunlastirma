@@ -17,6 +17,8 @@ export function getDb(): DatabaseSync {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     dbInstance = new DatabaseSync(dbPath);
     dbInstance.exec('PRAGMA journal_mode = WAL;');
+    dbInstance.exec('PRAGMA busy_timeout = 5000;');
+    dbInstance.exec('PRAGMA synchronous = NORMAL;');
     dbInstance.exec('PRAGMA foreign_keys = ON;');
     initSchema(dbInstance);
   }

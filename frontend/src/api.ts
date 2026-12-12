@@ -61,14 +61,52 @@ export async function apiFetch<T = unknown>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`${base}${path}`, {
-    ...options,
-    headers,
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 3 : 2;
+  let lastError: Error | null = null;
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Sunucu hatası (${res.status})`);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        ...options,
+        headers,
+      });
+
+      // Geçici 502/503/504 proxy hatasında kısa bekleyip otomatik tekrar dene
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+        continue;
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await res.json().catch(() => ({}))
+        : {};
+
+      if (!res.ok) {
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new Error(`Sunucu geçici olarak yanıt vermedi (${res.status}). Lütfen tekrar deneyin.`);
+        }
+        throw new Error((data as { error?: string }).error || `Sunucu hatası (${res.status})`);
+      }
+      return data as T;
+    } catch (err) {
+      lastError =
+        err instanceof Error
+          ? err
+          : new Error('Sunucuya bağlanılamadı. İnternet veya sunucu bağlantısını kontrol edin.');
+      // Ağ kopması (Failed to fetch) durumunda kısa bekleyip yeniden dene
+      const isNetworkErr =
+        lastError.message.includes('Failed to fetch') ||
+        lastError.message.includes('NetworkError') ||
+        lastError.message.includes('Load failed');
+      if (isNetworkErr && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+        continue;
+      }
+      throw lastError;
+    }
   }
-  return data as T;
+
+  throw lastError || new Error('Sunucu bağlantı hatası.');
 }

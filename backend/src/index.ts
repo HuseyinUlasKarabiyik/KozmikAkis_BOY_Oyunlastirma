@@ -61,17 +61,37 @@ export function createApp() {
     });
   }
 
+  // Global Express hata yakalayıcı (beklenmedik hatalarda sunucu çöküp 502 vermesin)
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('[Express Hatası]', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Sunucuda beklenmedik bir hata oluştu. Lütfen tekrar deneyin.' });
+    }
+  });
+
   return app;
 }
 
 if (require.main === module) {
+  process.on('uncaughtException', (err) => {
+    console.error('[UncaughtException]', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[UnhandledRejection]', reason);
+  });
+
   const port = Number(process.env.PORT || 4000);
   const app = createApp();
   const server = http.createServer(app);
+
+  // Cloudflare Tunnel / Nginx reverse proxy ile aralıklı 502 Bad Gateway yarışını önle
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+
   wsHub.attach(server);
 
   server.listen(port, '0.0.0.0', () => {
-    console.log(`[Yıldız Akışı Backend] http://localhost:${port} adresinde çalışıyor`);
+    console.log(`[Kozmik Akış Backend] http://localhost:${port} adresinde çalışıyor`);
     console.log(`[WebSocket] ws://localhost:${port}/ws aktif`);
   });
 }
