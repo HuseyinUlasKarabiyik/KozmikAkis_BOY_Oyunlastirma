@@ -16,6 +16,7 @@ import {
   Star,
   Download,
   KeyRound,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch, getApiBaseUrl, getToken } from '../api';
 import type {
@@ -77,6 +78,26 @@ export function DokkaebiDashboard({ user, notify }: Props) {
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [submissions, setSubmissions] = useState<QuestionSubmissionItem[]>([]);
   const [sponsorEvents, setSponsorEvents] = useState<SponsorEventItem[]>([]);
+  const [customConstellations, setCustomConstellations] = useState<
+    Array<{
+      id: number;
+      code: string;
+      name: string;
+      modifier: string;
+      grade: string;
+      domain: string;
+      description: string;
+      corpus_text: string;
+      seal_name: string;
+      seal_effect_type: string;
+      seal_effect_value: number;
+      seal_description: string;
+      mission_title: string;
+      mission_template: string;
+      target_count: number;
+      ai_generated: number;
+    }>
+  >([]);
   const [report, setReport] = useState<ReportData | null>(null);
   const [tab, setTab] = useState<'review' | 'ai' | 'materials' | 'sponsor' | 'scope' | 'report'>('review');
 
@@ -93,11 +114,31 @@ export function DokkaebiDashboard({ user, notify }: Props) {
   const [mExplanation, setMExplanation] = useState('');
   const [mHint, setMHint] = useState('');
 
-  // Sponsor Selection Scenario Form
+  // Sponsor / Etkinlik YZ & Manuel Formu
+  const [spAiPrompt, setSpAiPrompt] = useState('');
+  const [spAiLoading, setSpAiLoading] = useState(false);
   const [spTitle, setSpTitle] = useState('');
   const [spDesc, setSpDesc] = useState('');
   const [spTopicId, setSpTopicId] = useState('');
   const [spMinAttempts, setSpMinAttempts] = useState(0);
+
+  // Takımyıldızı YZ & Manuel Formu
+  const [coAiPrompt, setCoAiPrompt] = useState('');
+  const [coAiLoading, setCoAiLoading] = useState(false);
+  const [coName, setCoName] = useState('');
+  const [coModifier, setCoModifier] = useState('');
+  const [coGrade, setCoGrade] = useState<'Tarihi' | 'Anlatı' | 'Efsanevi'>('Anlatı');
+  const [coDomain, setCoDomain] = useState('');
+  const [coDesc, setCoDesc] = useState('');
+  const [coKeywords, setCoKeywords] = useState('');
+  const [coSealName, setCoSealName] = useState('');
+  const [coSealType, setCoSealType] = useState<'coin_boost' | 'xp_boost' | 'hint_discount' | 'retry_shield' | 'team_boost'>('xp_boost');
+  const [coSealValue, setCoSealValue] = useState(0.2);
+  const [coSealDesc, setCoSealDesc] = useState('');
+  const [coMissionTitle, setCoMissionTitle] = useState('Özel Sponsor Ek Görevi');
+  const [coMissionTemplate, setCoMissionTemplate] = useState('Kanaldaki 2 onaylı soruyu doğru yanıtla.');
+  const [coTargetCount, setCoTargetCount] = useState(2);
+  const [coWasAi, setCoWasAi] = useState(false);
 
   // Create Channel
   const [newChannelName, setNewChannelName] = useState('');
@@ -157,13 +198,14 @@ export function DokkaebiDashboard({ user, notify }: Props) {
 
   const loadChannelData = useCallback(async (cid: number) => {
     try {
-      const [detail, srcRes, qRes, repRes, spRes, subRes] = await Promise.all([
+      const [detail, srcRes, qRes, repRes, spRes, subRes, custCoRes] = await Promise.all([
         apiFetch<{ channel: Channel; topics: Topic[] }>(`/api/channels/${cid}`),
         apiFetch<{ sources: SourceItem[] }>(`/api/dokkaebi/channels/${cid}/sources`),
         apiFetch<{ questions: QuestionItem[] }>(`/api/dokkaebi/channels/${cid}/questions`),
         apiFetch<ReportData>(`/api/dokkaebi/channels/${cid}/report`),
         apiFetch<{ events: SponsorEventItem[] }>(`/api/dokkaebi/channels/${cid}/sponsor-events`),
         apiFetch<{ submissions: QuestionSubmissionItem[] }>(`/api/dokkaebi/channels/${cid}/submissions`),
+        apiFetch<{ constellations: typeof customConstellations }>(`/api/dokkaebi/channels/${cid}/constellations`),
       ]);
       setActiveChannel(detail.channel);
       setTopics(detail.topics);
@@ -172,6 +214,7 @@ export function DokkaebiDashboard({ user, notify }: Props) {
       setReport(repRes);
       setSponsorEvents(spRes.events);
       setSubmissions(subRes.submissions);
+      setCustomConstellations(custCoRes.constellations);
 
       if (detail.topics.length > 0) {
         setOutcomeTopicId((prev) => prev || detail.topics[0].id);
@@ -318,6 +361,158 @@ export function DokkaebiDashboard({ user, notify }: Props) {
       loadChannelData(selectedChannelId);
     } catch (err) {
       notify('Hata', err instanceof Error ? err.message : 'İnceleme kaydedilemedi.', 'error');
+    }
+  }
+
+  async function handleAiGenerateEvent() {
+    if (!selectedChannelId || spAiPrompt.trim().length < 3) {
+      notify('Eksik Bilgi', 'Etkinlik için kısa bir tema/amaç yazın.', 'error');
+      return;
+    }
+    setSpAiLoading(true);
+    try {
+      const res = await apiFetch<{
+        provider: string;
+        event: { title: string; description: string; min_attempts_required: number };
+      }>(`/api/dokkaebi/channels/${selectedChannelId}/generate-event`, {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: spAiPrompt,
+          topic_id: spTopicId ? Number(spTopicId) : null,
+        }),
+      });
+      setSpTitle(res.event.title);
+      setSpDesc(res.event.description);
+      setSpMinAttempts(res.event.min_attempts_required);
+      notify('YZ Etkinlik Taslağı Hazır', `[${res.provider}] alanları doldurdu; inceleyip yayınlayabilirsiniz.`, 'gold');
+    } catch (err) {
+      notify('YZ Hatası', err instanceof Error ? err.message : 'Etkinlik üretilemedi.', 'error');
+    } finally {
+      setSpAiLoading(false);
+    }
+  }
+
+  async function handlePublishAsClassActivity() {
+    if (!selectedChannelId || spTitle.trim().length < 2) {
+      notify('Eksik Bilgi', 'Önce etkinlik başlığı ve açıklaması girin.', 'error');
+      return;
+    }
+    try {
+      const fd = new FormData();
+      fd.append('title', spTitle);
+      fd.append('description', spDesc);
+      if (spTopicId) fd.append('topic_id', spTopicId);
+      fd.append('material_type', 'assignment');
+      await apiFetch(`/api/channels/${selectedChannelId}/materials`, { method: 'POST', body: fd });
+      setSpTitle('');
+      setSpDesc('');
+      notify('Sınıf Etkinliği Yayınlandı', 'Etkinlik, Sınıf Dosyaları (Classroom) akışına görev olarak eklendi.', 'success');
+    } catch (err) {
+      notify('Hata', err instanceof Error ? err.message : 'Yayınlanamadı.', 'error');
+    }
+  }
+
+  async function handleAiGenerateConstellation() {
+    if (!selectedChannelId || coAiPrompt.trim().length < 3) {
+      notify('Eksik Bilgi', 'Takımyıldızı için kısa bir tema/ders alanı yazın.', 'error');
+      return;
+    }
+    setCoAiLoading(true);
+    try {
+      const res = await apiFetch<{
+        provider: string;
+        constellation: {
+          name: string;
+          modifier: string;
+          grade: 'Tarihi' | 'Anlatı' | 'Efsanevi';
+          domain: string;
+          description: string;
+          corpus_text: string;
+          seal_name: string;
+          seal_effect_type: 'coin_boost' | 'xp_boost' | 'hint_discount' | 'retry_shield' | 'team_boost';
+          seal_effect_value: number;
+          seal_description: string;
+          mission_title: string;
+          mission_template: string;
+          target_count: number;
+        };
+      }>(`/api/dokkaebi/channels/${selectedChannelId}/generate-constellation`, {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: coAiPrompt,
+          topic_id: spTopicId ? Number(spTopicId) : null,
+        }),
+      });
+      const c = res.constellation;
+      setCoName(c.name);
+      setCoModifier(c.modifier);
+      setCoGrade(c.grade);
+      setCoDomain(c.domain);
+      setCoDesc(c.description);
+      setCoKeywords(c.corpus_text);
+      setCoSealName(c.seal_name);
+      setCoSealType(c.seal_effect_type);
+      setCoSealValue(c.seal_effect_value);
+      setCoSealDesc(c.seal_description);
+      setCoMissionTitle(c.mission_title);
+      setCoMissionTemplate(c.mission_template);
+      setCoTargetCount(c.target_count);
+      setCoWasAi(true);
+      notify('YZ Takımyıldızı Tasarladı', `[${res.provider}] tüm alanları doldurdu; dilerseniz düzenleyip kaydedin.`, 'gold');
+    } catch (err) {
+      notify('YZ Hatası', err instanceof Error ? err.message : 'Takımyıldızı üretilemedi.', 'error');
+    } finally {
+      setCoAiLoading(false);
+    }
+  }
+
+  async function handleSaveConstellation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedChannelId) return;
+    try {
+      await apiFetch(`/api/dokkaebi/channels/${selectedChannelId}/constellations`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: coName,
+          modifier: coModifier || 'Özel Kanal Takımyıldızı',
+          grade: coGrade,
+          domain: coDomain || 'Genel',
+          description: coDesc,
+          corpus_text: coKeywords,
+          seal_name: coSealName,
+          seal_effect_type: coSealType,
+          seal_effect_value: coSealValue,
+          seal_description: coSealDesc,
+          mission_title: coMissionTitle,
+          mission_template: coMissionTemplate,
+          target_count: coTargetCount,
+          ai_generated: coWasAi,
+        }),
+      });
+      setCoName('');
+      setCoModifier('');
+      setCoDomain('');
+      setCoDesc('');
+      setCoKeywords('');
+      setCoSealName('');
+      setCoSealDesc('');
+      setCoAiPrompt('');
+      setCoWasAi(false);
+      notify('Takımyıldızı Eklendi!', 'Yeni Takımyıldızı NLP motorunda ve Sponsor Töreninde hemen aktif oldu.', 'success');
+      loadChannelData(selectedChannelId);
+    } catch (err) {
+      notify('Hata', err instanceof Error ? err.message : 'Takımyıldızı kaydedilemedi.', 'error');
+    }
+  }
+
+  async function handleDeleteConstellation(id: number) {
+    if (!selectedChannelId) return;
+    try {
+      await apiFetch(`/api/dokkaebi/constellations/${id}`, { method: 'DELETE' });
+      notify('Silindi', 'Özel Takımyıldızı kanaldan kaldırıldı.', 'info');
+      loadChannelData(selectedChannelId);
+    } catch (err) {
+      notify('Hata', err instanceof Error ? err.message : 'Silinemedi.', 'error');
     }
   }
 
@@ -639,7 +834,7 @@ export function DokkaebiDashboard({ user, notify }: Props) {
           { id: 'review', label: `Soru Onayı (${draftCount})`, icon: CheckCircle2 },
           { id: 'ai', label: 'YZ Soru Üretici', icon: Sparkles },
           { id: 'materials', label: 'Sınıf Dosyaları', icon: FolderOpen },
-          { id: 'sponsor', label: 'Sponsor Töreni', icon: Star },
+          { id: 'sponsor', label: 'Etkinlik & Yıldız', icon: Star },
           { id: 'scope', label: 'Kapsam & Kaynak', icon: Layers },
           { id: 'report', label: 'Muhafız Raporu', icon: BarChart3 },
         ].map((item) => {
@@ -1264,122 +1459,365 @@ export function DokkaebiDashboard({ user, notify }: Props) {
         </div>
       )}
 
-      {/* SEKME: SENARYO ARASI SPONSOR SEÇİMİ YÖNETİMİ */}
+      {/* SEKME: ETKİNLİK, SPONSOR TÖRENİ & ÖZEL TAKIMYILDIZI OLUŞTURUCU */}
       {tab === 'sponsor' && selectedChannelId && (
-        <div className="grid lg:grid-cols-2 gap-5 items-start">
-          <div className="orv-window-gold rounded-2xl p-5 space-y-3.5">
-            <div className="sys-header-bar text-amber-300 flex items-center gap-1.5">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              <span>[ SENARYO ARASI SPONSOR SEÇİMİ BAŞLAT ]</span>
-            </div>
-            <p className="text-xs text-slate-300">
-              İki senaryo arasında Sponsor Seçimi Töreni açın. Öğrenciler kendilerini destekleyen Takımyıldızlarından
-              biriyle sözleşme imzalayıp NLP tabanlı <strong>Ek Görev</strong> karşılığında <strong>Yıldız Mührü</strong> kazanır.
-            </p>
-            <form onSubmit={handleCreateSponsorEvent} className="space-y-3">
-              <div>
-                <label className="block text-xs text-amber-200 mb-1">Tören / Senaryo Başlığı</label>
-                <input
-                  required
-                  value={spTitle}
-                  onChange={(e) => setSpTitle(e.target.value)}
-                  placeholder="Örn. Senaryo #2 → #3 Arası: Yıldız Sponsoru Seçimi"
-                  className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
-                />
+        <div className="space-y-6">
+          {/* BÖLÜM 1: YZ & MANUEL ETKİNLİK / SPONSOR TÖRENİ */}
+          <div className="grid lg:grid-cols-2 gap-5 items-start">
+            <div className="orv-window-gold rounded-2xl p-5 space-y-3.5">
+              <div className="sys-header-bar text-amber-300 flex items-center gap-1.5">
+                <Star aria-hidden="true" className="w-4 h-4 fill-amber-400 text-amber-400" />
+                <span>[ YZ &amp; MANUEL ETKİNLİK / SPONSOR TÖRENİ ]</span>
               </div>
-              <div>
-                <label className="block text-xs text-amber-200 mb-1">Hangi Senaryo Sonrası?</label>
-                <select
-                  value={spTopicId}
-                  onChange={(e) => setSpTopicId(e.target.value)}
-                  className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
-                >
-                  <option value="">Genel Kanal Töreni</option>
-                  {topics.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title} sonrası
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-amber-200 mb-1">
-                  Katılım İçin Minimum Çözülmüş Soru Sayısı
+              <div className="p-3 rounded-xl bg-slate-950/75 border border-amber-400/30 space-y-2">
+                <label htmlFor="ai-event-prompt" className="block text-[11px] font-semibold text-amber-200">
+                  Yapay Zekâ ile Etkinlik Fikri Üret
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={spMinAttempts}
-                  onChange={(e) => setSpMinAttempts(Number(e.target.value))}
-                  className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
-                />
+                <div className="flex gap-2">
+                  <input
+                    id="ai-event-prompt"
+                    value={spAiPrompt}
+                    onChange={(e) => setSpAiPrompt(e.target.value)}
+                    placeholder="Örn. Algoritma haftası sonu işbirlikçi sponsor etkinliği..."
+                    className="flex-1 bg-slate-900 border border-amber-400/30 rounded-lg px-3 py-1.5 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={spAiLoading}
+                    onClick={handleAiGenerateEvent}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg orv-btn-gold text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles aria-hidden="true" className="w-3.5 h-3.5" />
+                    <span>{spAiLoading ? 'Üretiliyor...' : 'YZ ile Üret'}</span>
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs text-amber-200 mb-1">Öğrencilere Duyuru Mesajı</label>
-                <textarea
-                  rows={3}
-                  value={spDesc}
-                  onChange={(e) => setSpDesc(e.target.value)}
-                  placeholder="Takımyıldızlarından birini seçip ek görevi tamamlayarak Yıldız Mührünü uyandırın!"
-                  className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl orv-btn-gold text-xs font-semibold text-white cursor-pointer"
-              >
-                Sponsor Seçimi Senaryosunu Başlat
-              </button>
-            </form>
+
+              <form onSubmit={handleCreateSponsorEvent} className="space-y-3">
+                <div>
+                  <label htmlFor="sp-title" className="block text-xs text-amber-200 mb-1">Etkinlik / Tören Başlığı</label>
+                  <input
+                    id="sp-title"
+                    required
+                    value={spTitle}
+                    onChange={(e) => setSpTitle(e.target.value)}
+                    placeholder="Örn. Senaryo #2 → #3 Arası: Yıldız Sponsoru Seçimi"
+                    className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="sp-topic" className="block text-xs text-amber-200 mb-1">İlgili Senaryo</label>
+                    <select
+                      id="sp-topic"
+                      value={spTopicId}
+                      onChange={(e) => setSpTopicId(e.target.value)}
+                      className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      <option value="">Genel Kanal</option>
+                      {topics.map((t) => (
+                        <option key={t.id} value={t.id}>{t.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="sp-min" className="block text-xs text-amber-200 mb-1">Min. Çözülen Soru</label>
+                    <input
+                      id="sp-min"
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={spMinAttempts}
+                      onChange={(e) => setSpMinAttempts(Number(e.target.value))}
+                      className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="sp-desc" className="block text-xs text-amber-200 mb-1">Etkinlik Açıklaması &amp; Yönergesi</label>
+                  <textarea
+                    id="sp-desc"
+                    rows={3}
+                    value={spDesc}
+                    onChange={(e) => setSpDesc(e.target.value)}
+                    placeholder="Takımyıldızlarından birini seçip ek görevi tamamlayarak Yıldız Mührünü uyandırın!"
+                    className="w-full bg-slate-950/90 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  <button
+                    type="submit"
+                    className="py-2.5 px-3 rounded-xl orv-btn-gold text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Sponsor Töreni Olarak Başlat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePublishAsClassActivity}
+                    className="py-2.5 px-3 rounded-xl orv-btn-primary text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Sınıf Etkinliği (Görev) Yayınla
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="orv-window rounded-2xl p-5 space-y-3">
+              <h3 className="text-sm font-bold text-white">Aktif &amp; Geçmiş Sponsor Törenleri</h3>
+              {sponsorEvents.length === 0 ? (
+                <p className="text-xs text-slate-400">Henüz bir sponsor seçimi senaryosu oluşturulmadı.</p>
+              ) : (
+                <div className="space-y-3">
+                  {sponsorEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className={`p-4 rounded-xl border space-y-2 ${
+                        ev.is_active === 1
+                          ? 'bg-amber-950/35 border-amber-400/50'
+                          : 'bg-slate-950/70 border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                              ev.is_active === 1
+                                ? 'bg-emerald-500/25 text-emerald-300'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {ev.is_active === 1 ? 'AKTİF TÖREN' : 'KAPALI'}
+                          </span>
+                          <h4 className="text-xs font-bold text-white mt-1">{ev.title}</h4>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSponsorEvent(ev.id)}
+                          className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-sky-200 cursor-pointer"
+                        >
+                          {ev.is_active === 1 ? 'Kapat' : 'Aktif Et'}
+                        </button>
+                      </div>
+                      {ev.description && <p className="text-[11px] text-slate-300 whitespace-pre-wrap">{ev.description}</p>}
+                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
+                        <span>Min. Soru: <strong>{ev.min_attempts_required}</strong></span>
+                        <span>Sözleşme: <strong className="text-sky-300">{ev.total_contracts ?? 0}</strong></span>
+                        <span>Mühür: <strong className="text-amber-300">{ev.unlocked_seals ?? 0}</strong></span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="orv-window rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-white">Kanal Sponsor Seçimi Etkinlikleri</h3>
-            {sponsorEvents.length === 0 ? (
-              <p className="text-xs text-slate-400">Henüz bir sponsor seçimi senaryosu oluşturulmadı.</p>
-            ) : (
-              <div className="space-y-3">
-                {sponsorEvents.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className={`p-4 rounded-xl border space-y-2 ${
-                      ev.is_active === 1
-                        ? 'bg-amber-950/35 border-amber-400/50'
-                        : 'bg-slate-950/70 border-slate-800'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
-                            ev.is_active === 1
-                              ? 'bg-emerald-500/25 text-emerald-300'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {ev.is_active === 1 ? 'AKTİF TÖREN' : 'KAPALI'}
-                        </span>
-                        <h4 className="text-xs font-bold text-white mt-1">{ev.title}</h4>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSponsorEvent(ev.id)}
-                        className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-sky-200 cursor-pointer"
-                      >
-                        {ev.is_active === 1 ? 'Kapat' : 'Aktif Et'}
-                      </button>
-                    </div>
-                    {ev.description && <p className="text-[11px] text-slate-300">{ev.description}</p>}
-                    <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
-                      <span>Min. Soru: <strong>{ev.min_attempts_required}</strong></span>
-                      <span>Sözleşme İmzalayan: <strong className="text-sky-300">{ev.total_contracts ?? 0}</strong></span>
-                      <span>Mühür Kazanan: <strong className="text-amber-300">{ev.unlocked_seals ?? 0}</strong></span>
-                    </div>
-                  </div>
-                ))}
+          {/* BÖLÜM 2: ÖZEL TAKIMYILDIZI OLUŞTURUCU (YZ + MANUEL) */}
+          <div className="grid lg:grid-cols-2 gap-5 items-start">
+            <div className="orv-window rounded-2xl p-5 space-y-3.5">
+              <div className="sys-header-bar flex items-center gap-1.5">
+                <Sparkles aria-hidden="true" className="w-4 h-4 text-sky-400" />
+                <span>[ ÖZEL TAKIMYILDIZI OLUŞTUR (YZ İLE VEYA MANUEL) ]</span>
               </div>
-            )}
+
+              <div className="p-3 rounded-xl bg-sky-950/45 border border-sky-400/35 space-y-2">
+                <label htmlFor="ai-const-prompt" className="block text-[11px] font-semibold text-sky-200">
+                  Yapay Zekâ ile Takımyıldızı + Yıldız Mührü Tasarla
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="ai-const-prompt"
+                    value={coAiPrompt}
+                    onChange={(e) => setCoAiPrompt(e.target.value)}
+                    placeholder="Örn. SQL ve veritabanı tasarımı öğrenenleri destekleyen bilge..."
+                    className="flex-1 bg-slate-950 border border-sky-400/30 rounded-lg px-3 py-1.5 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={coAiLoading}
+                    onClick={handleAiGenerateConstellation}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg orv-btn-primary text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles aria-hidden="true" className="w-3.5 h-3.5" />
+                    <span>{coAiLoading ? 'Tasarlanıyor...' : 'YZ Tasarla'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveConstellation} className="space-y-2.5">
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <input
+                    required
+                    aria-label="Takımyıldızı Adı"
+                    value={coName}
+                    onChange={(e) => setCoName(e.target.value)}
+                    placeholder="Takımyıldızı Adı (örn. Veri Mimarisi Gözcüsü)"
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    aria-label="Takımyıldızı Unvanı"
+                    value={coModifier}
+                    onChange={(e) => setCoModifier(e.target.value)}
+                    placeholder="Unvan (örn. Tabloların Koruyucusu)"
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <select
+                    aria-label="Takımyıldızı Derecesi"
+                    value={coGrade}
+                    onChange={(e) => setCoGrade(e.target.value as 'Tarihi' | 'Anlatı' | 'Efsanevi')}
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    <option value="Tarihi">Derece: Tarihi</option>
+                    <option value="Anlatı">Derece: Anlatı</option>
+                    <option value="Efsanevi">Derece: Efsanevi</option>
+                  </select>
+                  <input
+                    aria-label="Uzmanlık Alanı"
+                    value={coDomain}
+                    onChange={(e) => setCoDomain(e.target.value)}
+                    placeholder="Uzmanlık Alanı (örn. Veritabanı ve SQL)"
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <textarea
+                  required
+                  rows={2}
+                  aria-label="Takımyıldızı Açıklaması"
+                  value={coDesc}
+                  onChange={(e) => setCoDesc(e.target.value)}
+                  placeholder="Bu Takımyıldızı hangi öğrencileri destekler?"
+                  className="w-full bg-slate-950 border border-sky-500/30 rounded-xl p-2.5 text-xs text-white"
+                />
+                <input
+                  required
+                  aria-label="NLP Anahtar Kelimeleri"
+                  value={coKeywords}
+                  onChange={(e) => setCoKeywords(e.target.value)}
+                  placeholder="NLP Anahtar Kelimeleri (boşlukla ayırın: sql tablo sorgu normalizasyon)"
+                  className="w-full bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <div className="grid sm:grid-cols-3 gap-2">
+                  <input
+                    required
+                    aria-label="Yıldız Mührü Adı"
+                    value={coSealName}
+                    onChange={(e) => setCoSealName(e.target.value)}
+                    placeholder="Yıldız Mührü Adı"
+                    className="bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <select
+                    aria-label="Mühür Bonus Türü"
+                    value={coSealType}
+                    onChange={(e) => setCoSealType(e.target.value as typeof coSealType)}
+                    className="bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    <option value="xp_boost">XP Bonusu (örn. 0.2 = +%20)</option>
+                    <option value="coin_boost">Jeton Bonusu (örn. 0.2 = +%20)</option>
+                    <option value="hint_discount">İpucu İndirimi (örn. 0.4 = %40)</option>
+                    <option value="retry_shield">Toparlanma XP (örn. 15)</option>
+                    <option value="team_boost">Ekip XP (örn. 0.3 = +%30)</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.05"
+                    max="30"
+                    aria-label="Bonus Değeri"
+                    value={coSealValue}
+                    onChange={(e) => setCoSealValue(Number(e.target.value))}
+                    className="bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <input
+                  required
+                  aria-label="Yıldız Mührü Açıklaması"
+                  value={coSealDesc}
+                  onChange={(e) => setCoSealDesc(e.target.value)}
+                  placeholder="Yıldız Mührü açıklaması (örn. Alıştırmalarda +%20 XP kazandırır)"
+                  className="w-full bg-slate-950 border border-amber-400/35 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <div className="grid sm:grid-cols-3 gap-2">
+                  <input
+                    value={coMissionTitle}
+                    onChange={(e) => setCoMissionTitle(e.target.value)}
+                    placeholder="Ek Görev Başlığı"
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    value={coMissionTemplate}
+                    onChange={(e) => setCoMissionTemplate(e.target.value)}
+                    placeholder="Ek Görev Açıklaması"
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    aria-label="Hedef Soru Sayısı"
+                    value={coTargetCount}
+                    onChange={(e) => setCoTargetCount(Number(e.target.value))}
+                    className="bg-slate-950 border border-sky-500/30 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl orv-btn-primary text-xs font-semibold text-white cursor-pointer"
+                >
+                  Takımyıldızını Kanala Kaydet (NLP &amp; Sponsor Aktif)
+                </button>
+              </form>
+            </div>
+
+            <div className="orv-window rounded-2xl p-5 space-y-3">
+              <h3 className="text-sm font-bold text-white">
+                Kanalın Özel Takımyıldızları ({customConstellations.length})
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Buraya eklediğiniz Takımyıldızları sistemdeki 6 varsayılan Takımyıldızına ek olarak doğrudan
+                NLP eşleştirmesinde ve Sponsor Seçimi Töreninde öğrencilere görünür.
+              </p>
+              {customConstellations.length === 0 ? (
+                <p className="text-xs text-slate-400">Henüz bu kanala özel bir Takımyıldızı eklenmedi.</p>
+              ) : (
+                <div className="space-y-3">
+                  {customConstellations.map((cc) => (
+                    <div key={cc.id} className="p-4 rounded-xl bg-slate-950/75 border border-sky-400/30 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[10px]">
+                            <span className="px-2 py-0.5 rounded bg-indigo-500/25 text-indigo-200 font-bold uppercase">
+                              {cc.grade}
+                            </span>
+                            {cc.ai_generated === 1 && (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-semibold">
+                                YZ Tasarımı
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-xs font-bold text-white mt-1">
+                            [{cc.name}] — <span className="text-sky-300 font-normal">{cc.modifier}</span>
+                          </h4>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteConstellation(cc.id)}
+                          aria-label={`${cc.name} takımyıldızını sil`}
+                          className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-900/60 text-slate-400 hover:text-rose-200 cursor-pointer"
+                        >
+                          <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-slate-300">{cc.description}</p>
+                      <div className="text-[11px] text-amber-300 font-semibold">
+                        Yıldız Mührü: [{cc.seal_name}] — {cc.seal_description}
+                      </div>
+                      <div className="text-[10px] text-sky-300/80">NLP Anahtar Kelimeler: {cc.corpus_text}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

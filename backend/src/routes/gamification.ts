@@ -8,7 +8,7 @@ import {
   getActiveBonuses,
 } from '../services/gamificationService';
 import { wsHub } from '../services/wsHub';
-import { CONSTELLATIONS, getUserConstellations } from '../services/constellationNlp';
+import { getAllConstellations, getUserConstellations } from '../services/constellationNlp';
 
 const router = Router();
 router.use(requireAuth);
@@ -73,7 +73,8 @@ router.post('/stories/:storyId/toggle-equip', (req: AuthRequest, res) => {
 // --- CONSTELLATIONS (NLP TABANLI TAKIMYILDIZLARI) ---
 router.get('/constellations', (req: AuthRequest, res) => {
   const db = getDb();
-  const constellations = getUserConstellations(db, req.user!.id);
+  const channelId = req.query.channelId ? Number(req.query.channelId) : undefined;
+  const constellations = getUserConstellations(db, req.user!.id, channelId);
   res.json({
     algorithm: 'Türkçe Kök Bulma + TF-IDF + Kosinüs Benzerliği + Davranışsal Sinyal',
     constellations,
@@ -138,7 +139,7 @@ router.get('/channels/:channelId/sponsor-ceremony', (req: AuthRequest, res) => {
     .prepare('SELECT * FROM sponsor_contracts WHERE user_id = ? AND channel_id = ? ORDER BY id DESC')
     .all(req.user!.id, channelId) as Array<Record<string, unknown>>;
 
-  const constellations = getUserConstellations(db, req.user!.id);
+  const constellations = getUserConstellations(db, req.user!.id, channelId);
   const eligible = Boolean(
     activeEvent && attemptCountRow.cnt >= activeEvent.min_attempts_required
   );
@@ -184,7 +185,7 @@ router.post('/channels/:channelId/sponsor-contracts', (req: AuthRequest, res) =>
     return;
   }
 
-  const profile = CONSTELLATIONS.find((c) => c.code === constellationCode);
+  const profile = getAllConstellations(db, channelId).find((c) => c.code === constellationCode);
   if (!profile) {
     res.status(404).json({ error: 'Seçilen Takımyıldızı bulunamadı.' });
     return;

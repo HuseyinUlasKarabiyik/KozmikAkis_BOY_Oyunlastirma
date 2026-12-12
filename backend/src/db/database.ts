@@ -291,6 +291,28 @@ export function initSchema(db: DatabaseSync): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS custom_constellations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      modifier TEXT NOT NULL DEFAULT 'Özel Kanal Takımyıldızı',
+      grade TEXT NOT NULL DEFAULT 'Anlatı' CHECK (grade IN ('Tarihi', 'Anlatı', 'Efsanevi')),
+      domain TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      corpus_text TEXT NOT NULL DEFAULT '',
+      seal_name TEXT NOT NULL DEFAULT 'Yıldız Mührü',
+      seal_effect_type TEXT NOT NULL DEFAULT 'xp_boost' CHECK (seal_effect_type IN ('coin_boost', 'xp_boost', 'hint_discount', 'retry_shield', 'team_boost')),
+      seal_effect_value REAL NOT NULL DEFAULT 0.15,
+      seal_description TEXT NOT NULL DEFAULT '',
+      mission_title TEXT NOT NULL DEFAULT 'Özel Sponsor Ek Görevi',
+      mission_template TEXT NOT NULL DEFAULT 'Kanaldaki 2 onaylı soruyu doğru yanıtla.',
+      target_count INTEGER NOT NULL DEFAULT 2,
+      ai_generated INTEGER NOT NULL DEFAULT 0,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_questions_channel_status ON questions(channel_id, status);
     CREATE INDEX IF NOT EXISTS idx_materials_channel ON channel_materials(channel_id);
     CREATE INDEX IF NOT EXISTS idx_sponsor_contracts_user ON sponsor_contracts(user_id, channel_id);

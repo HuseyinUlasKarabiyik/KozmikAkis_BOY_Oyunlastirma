@@ -304,3 +304,179 @@ export async function generateQuestions(input: GenerateQuestionsInput): Promise<
     questions,
   };
 }
+
+// --- YZ İLE TAKIMYILDIZI & ETKİNLİK ÜRETİCİLERİ ---
+async function callRawJsonAi(prompt: string, cfg?: TeacherAiConfig): Promise<{ provider: string; mode: 'live-ai' | 'local-demo'; data: unknown } | null> {
+  const preferred = (cfg?.ai_provider || process.env.AI_PROVIDER || 'gemini').toLowerCase();
+  const geminiKey = (cfg?.gemini_api_key ?? '').trim();
+  const geminiModel = cfg?.gemini_model?.trim() || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const openaiKey = (cfg?.openai_api_key ?? '').trim();
+  const openaiBase = (cfg?.openai_base_url?.trim() || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const openaiModel = cfg?.openai_model?.trim() || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+
+  if (preferred === 'gemini' && geminiKey) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.6, responseMimeType: 'application/json' },
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini API hatası (${res.status})`);
+    const d = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    const txt = d.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!txt) throw new Error('Gemini boş yanıt döndürdü.');
+    return { provider: `gemini:${geminiModel}`, mode: 'live-ai', data: extractJson(txt) };
+  }
+
+  if (preferred === 'openai' && openaiKey) {
+    const res = await fetch(`${openaiBase}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+      body: JSON.stringify({
+        model: openaiModel,
+        temperature: 0.6,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'Yalnızca geçerli JSON döndüren eğitsel oyunlaştırma tasarım asistanısın.' },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenAI API hatası (${res.status})`);
+    const d = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const txt = d.choices?.[0]?.message?.content;
+    if (!txt) throw new Error('OpenAI boş yanıt döndürdü.');
+    return { provider: `openai:${openaiModel}`, mode: 'live-ai', data: extractJson(txt) };
+  }
+
+  return null;
+}
+
+const AiConstellationSchema = z.object({
+  name: z.string().min(3).max(80),
+  modifier: z.string().min(3).max(100),
+  grade: z.enum(['Tarihi', 'Anlatı', 'Efsanevi']).default('Anlatı'),
+  domain: z.string().min(3).max(120),
+  description: z.string().min(10).max(400),
+  corpus_text: z.string().min(10).max(500),
+  seal_name: z.string().min(3).max(80),
+  seal_effect_type: z.enum(['coin_boost', 'xp_boost', 'hint_discount', 'retry_shield', 'team_boost']).default('xp_boost'),
+  seal_effect_value: z.number().min(0.05).max(30).default(0.2),
+  seal_description: z.string().min(10).max(300),
+  mission_title: z.string().min(3).max(100),
+  mission_template: z.string().min(10).max(300),
+  target_count: z.number().int().min(1).max(10).default(2),
+});
+
+export async function generateConstellationWithAI(input: {
+  promptText: string;
+  topicTitle?: string;
+  aiConfig?: TeacherAiConfig;
+}) {
+  const prompt = `Sen eğitsel bir oyunlaştırma platformu ("Kozmik Akış") için telifsiz, özgün bir Takımyıldızı (mentor figürü) ve Yıldız Mührü tasarlayan asistansın.
+Öğretmenin isteği: "${input.promptText}"
+İlgili ders konusu: "${input.topicTitle || 'Genel Bilişim Eğitimi'}"
+
+KURALLAR:
+1. Hiçbir telifli eser/karakter adı kullanma; tamamen özgün Türkçe eğitsel bir Takımyıldızı adı ve unvanı üret.
+2. "corpus_text" alanında bu Takımyıldızının öğrencilerin yanıtlarıyla NLP eşleşmesi için 12-18 Türkçe anahtar kelimeyi boşlukla ayırarak yaz.
+3. "seal_effect_type" şunlardan biri olmalı: coin_boost (0.15-0.25), xp_boost (0.15-0.3), hint_discount (0.3-0.5), retry_shield (15-25), team_boost (0.2-0.35).
+4. SADECE geçerli JSON döndür:
+{
+  "name": "...",
+  "modifier": "...",
+  "grade": "Anlatı",
+  "domain": "...",
+  "description": "...",
+  "corpus_text": "kelime1 kelime2 ...",
+  "seal_name": "... Mührü",
+  "seal_effect_type": "xp_boost",
+  "seal_effect_value": 0.2,
+  "seal_description": "...",
+  "mission_title": "...",
+  "mission_template": "...",
+  "target_count": 2
+}`;
+
+  const raw = await callRawJsonAi(prompt, input.aiConfig);
+  if (raw) {
+    return {
+      provider: raw.provider,
+      mode: raw.mode,
+      constellation: AiConstellationSchema.parse(raw.data),
+    };
+  }
+
+  const theme = input.promptText.trim();
+  const shortTitle = theme.split(/\s+/).slice(0, 3).join(' ') || 'Bilgi';
+  return {
+    provider: 'local-demo-generator',
+    mode: 'local-demo' as const,
+    constellation: {
+      name: `${shortTitle} Gözlemcisi`,
+      modifier: `${input.topicTitle || shortTitle} Alanının Yol Göstericisi`,
+      grade: 'Anlatı' as const,
+      domain: input.topicTitle || theme.slice(0, 80),
+      description: `"${theme}" alanında derin kavramsal çözümleme yapan ve açıklayıcı yanıtlar üreten Yıldız Yolcularını destekler.`,
+      corpus_text: `${theme} ${input.topicTitle || ''} kavram analiz uygulama senaryo çözüm yöntem strateji öğrenme geri bildirim`.toLowerCase(),
+      seal_name: `${shortTitle} Mührü`,
+      seal_effect_type: 'xp_boost' as const,
+      seal_effect_value: 0.2,
+      seal_description: 'Alıştırmalarda +%20 ekstra XP kazandırır ve alan içi kavram ustalığını destekler.',
+      mission_title: `${shortTitle} Ustalık Görevi`,
+      mission_template: `"${shortTitle}" odaklı onaylı sorularda 2 doğru çözüm tamamla.`,
+      target_count: 2,
+    },
+  };
+}
+
+const AiEventSchema = z.object({
+  title: z.string().min(4).max(140),
+  description: z.string().min(15).max(800),
+  min_attempts_required: z.number().int().min(0).max(20).default(1),
+  suggested_type: z.enum(['sponsor_ceremony', 'class_activity']).default('sponsor_ceremony'),
+});
+
+export async function generateEventWithAI(input: {
+  promptText: string;
+  topicTitle?: string;
+  aiConfig?: TeacherAiConfig;
+}) {
+  const prompt = `Sen "Kozmik Akış" eğitsel oyunlaştırma platformu için öğretmen adına sınıf içi etkinlik veya senaryo arası Sponsor Seçimi Töreni tasarlayan asistansın.
+Öğretmenin isteği: "${input.promptText}"
+İlgili konu: "${input.topicTitle || 'Genel Ders Kapsamı'}"
+
+KURALLAR:
+1. Telifsiz, motive edici, pedagojik olarak kapsayıcı bir etkinlik başlığı ve açıklaması (görev adımları + öğrenme amacı) yaz.
+2. SADECE geçerli JSON döndür:
+{
+  "title": "Etkinlik veya Tören Başlığı",
+  "description": "Öğrencilere gösterilecek anlaşılır görev ve katılım açıklaması...",
+  "min_attempts_required": 1,
+  "suggested_type": "sponsor_ceremony"
+}`;
+
+  const raw = await callRawJsonAi(prompt, input.aiConfig);
+  if (raw) {
+    return {
+      provider: raw.provider,
+      mode: raw.mode,
+      event: AiEventSchema.parse(raw.data),
+    };
+  }
+
+  const theme = input.promptText.trim();
+  return {
+    provider: 'local-demo-generator',
+    mode: 'local-demo' as const,
+    event: {
+      title: `${input.topicTitle ? `${input.topicTitle}: ` : ''}${theme.slice(0, 60)} Etkinliği`,
+      description: `Sevgili Yıldız Yolcuları! "${theme}" teması kapsamında bu ara etkinlik açılmıştır.\n\n1) En az 1 onaylı alıştırmayı tamamlayarak hazır bulunuşluğunuzu gösterin.\n2) Takımyıldızları sekmesinden alanınıza uygun bir Takımyıldızı ile sözleşme imzalayın veya Sınıf Dosyaları alanına kısa değerlendirme notunuzu yükleyin.\n3) Ek görevi tamamladığınızda özel Yıldız Mührünü kalıcı olarak kazanacaksınız!`,
+      min_attempts_required: 1,
+      suggested_type: 'sponsor_ceremony' as const,
+    },
+  };
+}

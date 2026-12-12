@@ -230,9 +230,12 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
 
   const loadStories = useCallback(async () => {
     try {
+      const chQuery = selectedChannelId ? `?channelId=${selectedChannelId}` : '';
       const [stRes, coRes] = await Promise.all([
         apiFetch<{ stories: StoryItem[]; active_bonuses: ActiveBonuses }>('/api/gamification/stories'),
-        apiFetch<{ algorithm: string; constellations: ConstellationItem[] }>('/api/gamification/constellations'),
+        apiFetch<{ algorithm: string; constellations: ConstellationItem[] }>(
+          `/api/gamification/constellations${chQuery}`
+        ),
       ]);
       setStories(stRes.stories);
       setActiveBonuses(stRes.active_bonuses);
@@ -241,7 +244,7 @@ export function IncarnationDashboard({ user, onUserUpdate, notify }: Props) {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [selectedChannelId]);
 
   const loadChannelExtras = useCallback(
     async (cid: number) => {

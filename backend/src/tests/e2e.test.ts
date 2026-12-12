@@ -489,7 +489,55 @@ async function runTests() {
     });
     assert.equal(allowedLogin.status, 200, 'Approved teacher must be able to login');
 
-    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (16/16)');
+    console.log('17) AI Event & AI/Manual Custom Constellation Creation + NLP Visibility...');
+    const aiEvRes = await reqJson(
+      baseUrl,
+      `/api/dokkaebi/channels/${boyChannel.id}/generate-event`,
+      {
+        method: 'POST',
+        token: dokkaebiToken,
+        body: { prompt: 'Veritabanı haftası işbirlikçi sponsor etkinliği' },
+      }
+    );
+    assert.equal(aiEvRes.status, 200);
+    assert.ok(aiEvRes.data.event.title.length > 5);
+
+    const aiCoRes = await reqJson(
+      baseUrl,
+      `/api/dokkaebi/channels/${boyChannel.id}/generate-constellation`,
+      {
+        method: 'POST',
+        token: dokkaebiToken,
+        body: { prompt: 'Veritabanı ve SQL sorgularında ustalaşanlar' },
+      }
+    );
+    assert.equal(aiCoRes.status, 200);
+    assert.ok(aiCoRes.data.constellation.name.length > 3);
+
+    const saveCoRes = await reqJson(
+      baseUrl,
+      `/api/dokkaebi/channels/${boyChannel.id}/constellations`,
+      {
+        method: 'POST',
+        token: dokkaebiToken,
+        body: { ...aiCoRes.data.constellation, ai_generated: true },
+      }
+    );
+    assert.equal(saveCoRes.status, 201);
+    const createdCode = saveCoRes.data.constellation.code as string;
+
+    const studentConstRes = await reqJson(
+      baseUrl,
+      `/api/gamification/constellations?channelId=${boyChannel.id}`,
+      { token: dokjaToken }
+    );
+    assert.equal(studentConstRes.status, 200);
+    assert.ok(
+      studentConstRes.data.constellations.some((c: any) => c.code === createdCode),
+      'Custom teacher constellation must appear in student NLP constellation list'
+    );
+
+    console.log('\n✅ TÜM E2E TESTLER BAŞARIYLA GEÇTİ! (17/17)');
   } finally {
     server.close();
     closeDb();

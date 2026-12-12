@@ -280,21 +280,74 @@ export function tokenizeTurkish(text: string): string[] {
     .filter((t) => t.length >= 3);
 }
 
+export function getAllConstellations(db: DatabaseSync, channelId?: number): ConstellationProfile[] {
+  const customRows = (
+    channelId
+      ? db.prepare('SELECT * FROM custom_constellations WHERE channel_id = ? ORDER BY id DESC').all(channelId)
+      : db.prepare('SELECT * FROM custom_constellations ORDER BY id DESC').all()
+  ) as Array<{
+    code: string;
+    name: string;
+    modifier: string;
+    grade: 'Tarihi' | 'Anlatı' | 'Efsanevi';
+    domain: string;
+    description: string;
+    corpus_text: string;
+    seal_name: string;
+    seal_effect_type: 'coin_boost' | 'xp_boost' | 'hint_discount' | 'retry_shield' | 'team_boost';
+    seal_effect_value: number;
+    seal_description: string;
+    mission_title: string;
+    mission_template: string;
+    target_count: number;
+  }>;
+
+  const customProfiles: ConstellationProfile[] = customRows.map((r) => ({
+    code: r.code,
+    name: r.name,
+    modifier: r.modifier,
+    grade: r.grade,
+    domain: r.domain,
+    description: r.description,
+    bonus_summary: r.seal_description || `${r.seal_name} bonusu`,
+    corpus_text: `${r.name} ${r.domain} ${r.corpus_text}`,
+    seal: {
+      seal_code: `SEAL_${r.code}`,
+      seal_name: r.seal_name,
+      seal_effect_type: r.seal_effect_type,
+      seal_effect_value: r.seal_effect_value,
+      seal_description: r.seal_description,
+      mission_title: r.mission_title,
+      mission_template: r.mission_template,
+      target_count: r.target_count || 2,
+      domain_keywords: tokenizeTurkish(r.corpus_text || r.domain).slice(0, 5),
+    },
+    correct_reactions: [
+      `${r.domain || 'Bu alan'} konusundaki başarınızı takdir ediyor!`,
+      'Çözümünüzü hayranlıkla izliyor!',
+    ],
+    wrong_reactions: [
+      'Açıklamayı dikkatle inceleyip yeniden denemenizi öneriyor.',
+    ],
+    recovery_reactions: [
+      'Hatanızdan ders çıkarıp toparlanmanızı alkışlıyor!',
+    ],
+  }));
+
+  return [...customProfiles, ...CONSTELLATIONS];
+}
+
 // TF-IDF ve Kosinüs Benzerliği (Cosine Similarity) hesaplayıcısı
 interface TfidfIndex {
   idf: Map<string, number>;
   constellationVectors: Map<string, Map<string, number>>;
 }
 
-let cachedIndex: TfidfIndex | null = null;
-
-function getTfidfIndex(): TfidfIndex {
-  if (cachedIndex) return cachedIndex;
-
+function buildTfidfIndex(profiles: ConstellationProfile[]): TfidfIndex {
   const docTokens = new Map<string, string[]>();
   const df = new Map<string, number>();
 
-  for (const c of CONSTELLATIONS) {
+  for (const c of profiles) {
     const tokens = tokenizeTurkish(`${c.name} ${c.domain} ${c.corpus_text}`);
     docTokens.set(c.code, tokens);
     const unique = new Set(tokens);
@@ -303,7 +356,7 @@ function getTfidfIndex(): TfidfIndex {
     }
   }
 
-  const N = CONSTELLATIONS.length;
+  const N = profiles.length;
   const idf = new Map<string, number>();
   for (const [term, count] of df.entries()) {
     idf.set(term, Math.log((N + 1) / (count + 1)) + 1);
@@ -320,8 +373,7 @@ function getTfidfIndex(): TfidfIndex {
     constellationVectors.set(code, vec);
   }
 
-  cachedIndex = { idf, constellationVectors };
-  return cachedIndex;
+  return { idf, constellationVectors };
 }
 
 function cosineSimilarity(
@@ -351,6 +403,7 @@ function cosineSimilarity(
 
 export interface EvaluateConstellationInput {
   userId: number;
+  channelId?: number;
   questionText: string;
   selectedOptionText: string;
   explanation: string;
@@ -370,7 +423,8 @@ export function evaluateConstellationSupport(
   reactions: ConstellationReaction[];
   totalSponsoredCoins: number;
 } {
-  const { idf, constellationVectors } = getTfidfIndex();
+  const allProfiles = getAllConstellations(db, input.channelId);
+  const { idf, constellationVectors } = buildTfidfIndex(allProfiles);
 
   // Öğrencinin çözüm notu (varsa) 2x ağırlıkla, soru + seçilen şık + kazanım metniyle birleştirilir
   const combinedText = [
@@ -386,11 +440,11 @@ export function evaluateConstellationSupport(
 
   const queryVec = new Map<string, number>();
   for (const [term, freq] of tf.entries()) {
-    const idfVal = idf.get(term) ?? Math.log(CONSTELLATIONS.length + 1);
+    const idfVal = idf.get(term) ?? Math.log(allProfiles.length + 1);
     queryVec.set(term, (freq / Math.max(1, tokens.length)) * idfVal);
   }
 
-  const scored = CONSTELLATIONS.map((c) => {
+  const scored = allProfiles.map((c) => {
     const cVec = constellationVectors.get(c.code)!;
     const { score, matched } = cosineSimilarity(queryVec, cVec);
 
@@ -490,7 +544,8 @@ export function evaluateConstellationSupport(
   return { reactions, totalSponsoredCoins };
 }
 
-export function getUserConstellations(db: DatabaseSync, userId: number) {
+export function getUserConstellations(db: DatabaseSync, userId: number, channelId?: number) {
+  const allProfiles = getAllConstellations(db, channelId);
   const rows = db
     .prepare(
       `SELECT * FROM constellation_affinities WHERE user_id = ? ORDER BY affinity_score DESC`
@@ -507,7 +562,7 @@ export function getUserConstellations(db: DatabaseSync, userId: number) {
 
   const rowMap = new Map(rows.map((r) => [r.constellation_code, r]));
 
-  return CONSTELLATIONS.map((c) => {
+  return allProfiles.map((c) => {
     const r = rowMap.get(c.code);
     const affinity = r?.affinity_score ?? 0;
     const supportLevel =

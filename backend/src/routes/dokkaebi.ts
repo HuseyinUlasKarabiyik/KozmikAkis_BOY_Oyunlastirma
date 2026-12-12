@@ -6,7 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from '../db/database';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth';
-import { generateQuestions } from '../services/aiGenerator';
+import {
+  generateConstellationWithAI,
+  generateEventWithAI,
+  generateQuestions,
+} from '../services/aiGenerator';
 import { computeOutcomeMastery } from '../services/adaptiveEngine';
 import {
   advanceSponsorMissions,
@@ -755,6 +759,195 @@ router.post('/sponsor-events/:eventId/toggle', (req: AuthRequest, res) => {
   db.prepare('UPDATE sponsor_events SET is_active = ? WHERE id = ?').run(nextActive, eventId);
 
   res.json({ is_active: nextActive === 1, message: nextActive === 1 ? 'Sponsor seçimi aktif edildi.' : 'Sponsor seçimi kapatıldı.' });
+});
+
+// --- YZ İLE ETKİNLİK & TAKIMYILDIZI ÜRETİMİ + MANUEL TAKIMYILDIZI CRUD ---
+const CustomConstellationSchema = z.object({
+  name: z.string().min(3).max(80),
+  modifier: z.string().min(2).max(100).optional().default('Özel Kanal Takımyıldızı'),
+  grade: z.enum(['Tarihi', 'Anlatı', 'Efsanevi']).optional().default('Anlatı'),
+  domain: z.string().min(2).max(120).optional().default('Genel'),
+  description: z.string().min(5).max(400),
+  corpus_text: z.string().min(3).max(600),
+  seal_name: z.string().min(3).max(80),
+  seal_effect_type: z
+    .enum(['coin_boost', 'xp_boost', 'hint_discount', 'retry_shield', 'team_boost'])
+    .default('xp_boost'),
+  seal_effect_value: z.number().min(0.05).max(30).default(0.2),
+  seal_description: z.string().min(5).max(300),
+  mission_title: z.string().min(3).max(100).optional().default('Özel Sponsor Ek Görevi'),
+  mission_template: z
+    .string()
+    .min(5)
+    .max(300)
+    .optional()
+    .default('Kanaldaki 2 onaylı soruyu doğru yanıtla.'),
+  target_count: z.number().int().min(1).max(10).optional().default(2),
+  ai_generated: z.boolean().optional().default(false),
+});
+
+router.get('/channels/:channelId/constellations', (req: AuthRequest, res) => {
+  const channelId = Number(req.params.channelId);
+  if (!assertChannelOwner(channelId, req.user!.id)) {
+    res.status(403).json({ error: 'Yetkisiz erişim.' });
+    return;
+  }
+  const db = getDb();
+  const constellations = db
+    .prepare('SELECT * FROM custom_constellations WHERE channel_id = ? ORDER BY id DESC')
+    .all(channelId);
+  res.json({ constellations });
+});
+
+router.post('/channels/:channelId/constellations', (req: AuthRequest, res) => {
+  const channelId = Number(req.params.channelId);
+  if (!assertChannelOwner(channelId, req.user!.id)) {
+    res.status(403).json({ error: 'Yetkisiz erişim.' });
+    return;
+  }
+  const parsed = CustomConstellationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Geçersiz Takımyıldızı bilgileri.', details: parsed.error.flatten() });
+    return;
+  }
+
+  const db = getDb();
+  const d = parsed.data;
+  const code = `CUST_${channelId}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  const info = db
+    .prepare(
+      `INSERT INTO custom_constellations (
+        channel_id, code, name, modifier, grade, domain, description, corpus_text,
+        seal_name, seal_effect_type, seal_effect_value, seal_description,
+        mission_title, mission_template, target_count, ai_generated, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      channelId,
+      code,
+      d.name.trim(),
+      d.modifier.trim(),
+      d.grade,
+      d.domain.trim(),
+      d.description.trim(),
+      d.corpus_text.trim(),
+      d.seal_name.trim(),
+      d.seal_effect_type,
+      d.seal_effect_value,
+      d.seal_description.trim(),
+      d.mission_title.trim(),
+      d.mission_template.trim(),
+      d.target_count,
+      d.ai_generated ? 1 : 0,
+      req.user!.id
+    );
+
+  const created = db
+    .prepare('SELECT * FROM custom_constellations WHERE id = ?')
+    .get(Number(info.lastInsertRowid));
+
+  wsHub.broadcast({
+    type: 'SYSTEM_NOTICE',
+    channelId,
+    title: `Yeni Takımyıldızı Kanalda Belirdi: [${d.name}]`,
+    message: `Akış Muhafızı kanala yeni bir Takımyıldızı ekledi! Yıldız Mührü: [${d.seal_name}]`,
+  });
+
+  res.status(201).json({ constellation: created });
+});
+
+router.delete('/constellations/:constellationId', (req: AuthRequest, res) => {
+  const constellationId = Number(req.params.constellationId);
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT cc.id, c.dokkaebi_id FROM custom_constellations cc
+       JOIN channels c ON c.id = cc.channel_id WHERE cc.id = ?`
+    )
+    .get(constellationId) as { id: number; dokkaebi_id: number } | undefined;
+
+  if (!row || row.dokkaebi_id !== req.user!.id) {
+    res.status(403).json({ error: 'Takımyıldızı bulunamadı veya yetkiniz yok.' });
+    return;
+  }
+
+  db.prepare('DELETE FROM custom_constellations WHERE id = ?').run(constellationId);
+  res.json({ message: 'Özel Takımyıldızı silindi.' });
+});
+
+router.post('/channels/:channelId/generate-constellation', async (req: AuthRequest, res) => {
+  const channelId = Number(req.params.channelId);
+  if (!assertChannelOwner(channelId, req.user!.id)) {
+    res.status(403).json({ error: 'Yetkisiz erişim.' });
+    return;
+  }
+  const promptText = String(req.body?.prompt || '').trim();
+  const topicId = req.body?.topic_id ? Number(req.body.topic_id) : null;
+  if (promptText.length < 3) {
+    res.status(400).json({ error: 'Lütfen Takımyıldızı için kısa bir tema veya konu açıklaması yazın.' });
+    return;
+  }
+
+  const db = getDb();
+  let topicTitle: string | undefined;
+  if (topicId) {
+    const t = db.prepare('SELECT title FROM topics WHERE id = ? AND channel_id = ?').get(topicId, channelId) as
+      | { title: string }
+      | undefined;
+    topicTitle = t?.title;
+  }
+
+  try {
+    const teacherAi = getTeacherAiConfig(db, req.user!.id);
+    const result = await generateConstellationWithAI({
+      promptText,
+      topicTitle,
+      aiConfig: teacherAi,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'YZ ile Takımyıldızı üretilemedi.',
+    });
+  }
+});
+
+router.post('/channels/:channelId/generate-event', async (req: AuthRequest, res) => {
+  const channelId = Number(req.params.channelId);
+  if (!assertChannelOwner(channelId, req.user!.id)) {
+    res.status(403).json({ error: 'Yetkisiz erişim.' });
+    return;
+  }
+  const promptText = String(req.body?.prompt || '').trim();
+  const topicId = req.body?.topic_id ? Number(req.body.topic_id) : null;
+  if (promptText.length < 3) {
+    res.status(400).json({ error: 'Lütfen etkinlik için kısa bir fikir veya hedef yazın.' });
+    return;
+  }
+
+  const db = getDb();
+  let topicTitle: string | undefined;
+  if (topicId) {
+    const t = db.prepare('SELECT title FROM topics WHERE id = ? AND channel_id = ?').get(topicId, channelId) as
+      | { title: string }
+      | undefined;
+    topicTitle = t?.title;
+  }
+
+  try {
+    const teacherAi = getTeacherAiConfig(db, req.user!.id);
+    const result = await generateEventWithAI({
+      promptText,
+      topicTitle,
+      aiConfig: teacherAi,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'YZ ile etkinlik üretilemedi.',
+    });
+  }
 });
 
 // --- ÖĞRENCİ BELGE TESLİMLİ SORU İNCELEME KUYRUĞU (ÖĞRETMEN) ---

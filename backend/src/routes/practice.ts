@@ -191,6 +191,7 @@ router.post('/questions/:questionId/submit', (req: AuthRequest, res) => {
   const combinedReflection = [parsed.data.reflection_note, parsed.data.text_answer].filter(Boolean).join(' ');
   const constellationEval = evaluateConstellationSupport(db, {
     userId: req.user!.id,
+    channelId: q.channel_id,
     questionText: q.question_text,
     selectedOptionText,
     explanation: q.explanation,
